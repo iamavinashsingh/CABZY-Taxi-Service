@@ -1,71 +1,83 @@
-const userModel = require('../models/user.model');
-const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const blackListTokenModel = require('../models/blackListToken.model');
+const userModel = require('../models/user.model');
 const captainModel = require('../models/captain.model');
+const blackListTokenModel = require('../models/blackListToken.model');
 
-// This Middleware will be used to authenticate the user 
+function extractToken(req) {
+    const cookieToken = req.cookies?.token;
+    if (typeof cookieToken === 'string' && cookieToken.trim()) {
+        return cookieToken.trim();
+    }
+
+    const authHeader = req.headers?.authorization;
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+        const bearerToken = authHeader.slice(7).trim();
+        if (bearerToken && bearerToken !== 'null' && bearerToken !== 'undefined') {
+            return bearerToken;
+        }
+    }
+
+    return null;
+}
+
+module.exports.extractToken = extractToken;
+
 module.exports.authUser = async (req, res, next) => {
-    const token = req.cookies.token || req.headers.authorization?.split(' ')[ 1 ];
-    // We can get token from cookies or headers. If token is not present in cookies then we can get it from headers.
-    if (!token) {
-        return res.status(401).json({ message: 'Unauthorized' });
-    }
-
-    // To check if token is still with the user or not
-    const isBlacklisted = await blackListTokenModel.findOne({ token: token });
-
-    if (isBlacklisted) {
-        return res.status(401).json({ message: 'Unauthorized' });
-    }
-
     try {
-
-        const decoded = jwt.verify(token.replace("Bearer ", ""), process.env.JWT_SECRET);
-        const user = await userModel.findById(decoded._id);
-        console.log("✅ User Found in Database:", user);
-        
-        if (!user) {
-            return res.status(404).json({ message: "User not found" });
+        const token = extractToken(req);
+        if (!token) {
+            return res.status(401).json({ message: 'Unauthorized' });
         }
 
-        req.user = user; // setting user in request object
+        const isBlacklisted = await blackListTokenModel.findOne({ token }).lean();
+        if (isBlacklisted) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
 
-        return next();       
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded.role && decoded.role !== 'user') {
+            return res.status(403).json({ message: 'Forbidden' });
+        }
 
-    } catch (err) {
-        console.error(" Auth Middleware Error (User):", err);
+        const user = await userModel.findById(decoded._id);
+        if (!user) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        req.user = user;
+        req.token = token;
+        return next();
+    } catch (_err) {
         return res.status(401).json({ message: 'Unauthorized' });
     }
-}
+};
 
-// This Middleware will be used to authenticate the captain
 module.exports.authCaptain = async (req, res, next) => {
-    const token = req.cookies.token || req.headers.authorization?.split(' ')[ 1 ];
-
-
-    if (!token) {
-        return res.status(401).json({ message: 'Unauthorized' });
-    }
-
-    const isBlacklisted = await blackListTokenModel.findOne({ token: token });
-
-
-
-    if (isBlacklisted) {
-        return res.status(401).json({ message: 'Unauthorized' });
-    }
-
     try {
-        const decoded = jwt.verify(token.replace("Bearer ", ""), process.env.JWT_SECRET);
-        const captain = await captainModel.findById(decoded._id)
-        console.log("Captain Found in Database:", captain);
-        req.captain = captain;  
+        const token = extractToken(req);
+        if (!token) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
 
-        return next()
-        
-    } catch (err) {
-        console.error(" Auth Middleware Error (Captain):", err);
-        res.status(401).json({ message: 'Unauthorized' });
+        const isBlacklisted = await blackListTokenModel.findOne({ token }).lean();
+        if (isBlacklisted) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded.role && decoded.role !== 'captain') {
+            return res.status(403).json({ message: 'Forbidden' });
+        }
+
+        const captain = await captainModel.findById(decoded._id);
+        if (!captain) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        req.captain = captain;
+        req.token = token;
+        return next();
+    } catch (_err) {
+        return res.status(401).json({ message: 'Unauthorized' });
     }
-}
+};

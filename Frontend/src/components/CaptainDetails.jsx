@@ -1,75 +1,131 @@
-import React, { useContext } from 'react'
-import { CaptainDataContext } from '../context/CaptainContext'
-import pfp from '../assets/atulPFP.jpg'
-import ToggleSwitch from "../components/ToggleSwitch";
+import { useContext } from 'react'
+import { Clock, IndianRupee, Route, Trophy } from 'lucide-react'
+import { CaptainDataContext } from '@/context/CaptainContext'
+import ToggleSwitch from './ToggleSwitch'
+import StatusBadge from './mobility/StatusBadge'
+import FareOdometer from './apple/FareOdometer'
+import { getInitials, getPersonName, getVehicleMeta } from '@/lib/utils'
 
-const CaptainDetails = ({ handleUpdateLocationClick, isTrackingEnabled }) => {
-  const { captain } = useContext(CaptainDataContext);
+export default function CaptainDetails({
+  isOnline = false,
+  toggling = false,
+  onToggleOnline,
+  stats = null,
+  statsLoading = false,
+}) {
+  const { captain } = useContext(CaptainDataContext)
+  const vehicle = getVehicleMeta(captain?.vehicle?.vehicleType)
+  const vehicleSummary = [
+    captain?.vehicle?.color,
+    captain?.vehicle?.model || vehicle.shortName,
+    captain?.vehicle?.plate,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
-    <div className='h-full px-5 py-5 flex flex-col'>
-      {/* Profile row */}
-      <div className='flex items-center justify-between mb-5'>
-        <div className='flex items-center gap-3'>
-          <div className='relative'>
-            <img className='h-14 w-14 rounded-2xl object-cover' src={pfp} alt="Captain" />
-            <div className='absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 border-2 border-[#0a0a0a]' />
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.08] text-[15px] font-semibold text-white">
+            {getInitials(captain, 'CP')}
           </div>
-          <div>
-            <h2 className='text-[17px] font-semibold text-white'>
-              {captain.fullname.firstname + " " + captain.fullname.lastname}
+          <div className="min-w-0">
+            <h2 className="truncate text-[17px] font-semibold text-white capitalize">
+              {getPersonName(captain, 'Captain')}
             </h2>
-            <p className='text-[13px] text-white/40'>
-              {captain.vehicle.plate} · Swift Dzire
+            <p className="truncate font-mono text-[12px] text-white/50">
+              {vehicleSummary || 'Vehicle details pending'}
             </p>
           </div>
         </div>
-        <ToggleSwitch onToggle={handleUpdateLocationClick} isOn={isTrackingEnabled} />
+
+        <ToggleSwitch
+          checked={isOnline}
+          disabled={toggling}
+          onChange={onToggleOnline}
+          label={isOnline ? 'Go offline' : 'Go online'}
+        />
       </div>
 
-      <div className='divider-dark' />
+      <div
+        className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-[13px] transition-colors ${
+          isOnline
+            ? 'border-primary-on-dark/30 bg-primary-on-dark/12 text-white'
+            : 'border-white/[0.1] bg-white/[0.04] text-white/60'
+        }`}
+      >
+        <StatusBadge status={isOnline ? 'online' : 'offline'} tone="dark" />
+        <span className="text-[12.5px] font-medium">
+          {isOnline ? 'Live GPS broadcasting' : 'Toggle on to receive rides'}
+        </span>
+      </div>
 
-      {/* Stats grid */}
-      <div className='flex-1 grid grid-cols-2 gap-3 mt-4'>
-        <div className='stat-card'>
-          <div className='flex items-center gap-2 mb-2'>
-            <div className='w-8 h-8 rounded-xl bg-[#2997ff]/15 flex items-center justify-center'>
-              <i className="text-[14px] text-[#2997ff] ri-time-line"></i>
-            </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-[16px] border border-white/[0.1] bg-[#272729] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
+              Today earned
+            </span>
+            <IndianRupee className="h-4 w-4 text-primary-on-dark" />
           </div>
-          <h3 className='text-[22px] font-bold text-white'>45.6</h3>
-          <p className='text-[11px] text-white/30 uppercase tracking-wider mt-0.5'>Hours online</p>
+          {statsLoading ? (
+            <div className="mt-3 h-7 w-20 rounded skeleton-dark" />
+          ) : (
+            <div className="mt-2.5 text-[22px] font-semibold text-primary-on-dark">
+              <FareOdometer value={stats?.todayEarned ?? 0} />
+            </div>
+          )}
         </div>
-        <div className='stat-card'>
-          <div className='flex items-center gap-2 mb-2'>
-            <div className='w-8 h-8 rounded-xl bg-[#2997ff]/15 flex items-center justify-center'>
-              <i className="text-[14px] text-[#2997ff] ri-steering-2-line"></i>
-            </div>
+
+        <div className="rounded-[16px] border border-white/[0.1] bg-[#272729] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
+              Total earned
+            </span>
+            <Trophy className="h-4 w-4 text-white/45" />
           </div>
-          <h3 className='text-[22px] font-bold text-white'>326.1</h3>
-          <p className='text-[11px] text-white/30 uppercase tracking-wider mt-0.5'>Kms driven</p>
+          {statsLoading ? (
+            <div className="mt-3 h-7 w-20 rounded skeleton-dark" />
+          ) : (
+            <div className="mt-2.5 text-[22px] font-semibold text-white">
+              <FareOdometer value={stats?.totalEarned ?? 0} />
+            </div>
+          )}
         </div>
-        <div className='stat-card'>
-          <div className='flex items-center gap-2 mb-2'>
-            <div className='w-8 h-8 rounded-xl bg-[#2997ff]/15 flex items-center justify-center'>
-              <i className="text-[14px] text-[#2997ff] ri-money-rupee-circle-line"></i>
-            </div>
+
+        <div className="rounded-[16px] border border-white/[0.1] bg-[#272729] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
+              Kms driven
+            </span>
+            <Route className="h-4 w-4 text-white/45" />
           </div>
-          <h3 className='text-[22px] font-bold text-white'>₹2,803</h3>
-          <p className='text-[11px] text-white/30 uppercase tracking-wider mt-0.5'>Total earned</p>
+          {statsLoading ? (
+            <div className="mt-3 h-7 w-16 rounded skeleton-dark" />
+          ) : (
+            <p className="mt-2.5 font-mono text-[22px] font-semibold text-white tabular">
+              {stats?.totalDistance ?? 0}
+            </p>
+          )}
         </div>
-        <div className='stat-card'>
-          <div className='flex items-center gap-2 mb-2'>
-            <div className='w-8 h-8 rounded-xl bg-[#2997ff]/15 flex items-center justify-center'>
-              <i className="text-[14px] text-[#2997ff] ri-star-half-s-line"></i>
-            </div>
+
+        <div className="rounded-[16px] border border-white/[0.1] bg-[#272729] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
+              Trips done
+            </span>
+            <Clock className="h-4 w-4 text-white/45" />
           </div>
-          <h3 className='text-[22px] font-bold text-white'>4.3</h3>
-          <p className='text-[11px] text-white/30 uppercase tracking-wider mt-0.5'>Rating</p>
+          {statsLoading ? (
+            <div className="mt-3 h-7 w-12 rounded skeleton-dark" />
+          ) : (
+            <p className="mt-2.5 font-mono text-[22px] font-semibold text-white tabular">
+              {stats?.totalRides ?? 0}
+            </p>
+          )}
         </div>
       </div>
     </div>
   )
 }
-
-export default CaptainDetails

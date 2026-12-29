@@ -1,102 +1,101 @@
-import React from 'react'
-import upfp from '../assets/diyaPFP.jpg'
-import { Link } from 'react-router-dom'
-import axios from 'axios'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { X } from 'lucide-react'
+import { api } from '@/lib/api'
+import { useToast } from '@/context/ToastContext'
+import { formatCurrency, formatDistance, formatDuration, getErrorMessage, getInitials, getPersonName } from '@/lib/utils'
+import RouteLine from './mobility/RouteLine'
+import AppleButton from './apple/AppleButton'
 
-const FinishRide = (props) => {
-  const totalfare = props.ride?.fare
-  const earn = Math.round(totalfare * 0.35)
-  const platformFee = Math.round(totalfare * 0.25)
-  const fare = Math.round(totalfare - earn - platformFee)
-  const navigate = useNavigate()
+export default function FinishRide({ ride, onClose, onCompleted }) {
+  const [finishing, setFinishing] = useState(false)
+  const toast = useToast()
 
-  async function endRide() {
-    const response = await axios.post(`${import.meta.env.VITE_BASE_URL}/rides/end-ride`, {
-      rideId: props.ride._id
-    }, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    })
-    if (response.status === 200) {
-      navigate('/captain-home', { replace: true });
+  const totalFare = Number(ride?.fare) || 0
+  const platformFee = Math.round(totalFare * 0.25)
+  const captainEarning = Math.max(0, totalFare - platformFee)
+
+  const handleEndRide = async () => {
+    if (!ride?._id) return
+    setFinishing(true)
+    try {
+      await api.post('/rides/end-ride', { rideId: ride._id })
+      toast.success(`Trip completed. ${formatCurrency(captainEarning)} earned.`)
+      onCompleted?.()
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not complete ride.'))
+    } finally {
+      setFinishing(false)
     }
   }
 
   return (
-    <div className='h-full flex flex-col'>
-      <div className='sheet-handle mt-2' />
-      <h5 onClick={() => props.setFinishRidePanel(false)}
-        className='absolute top-4 right-5 text-[#86868b] cursor-pointer hover:text-[#1d1d1f] transition-colors'>
-        <i className="text-2xl ri-close-line"></i>
-      </h5>
+    <div className="flex h-full flex-col text-white">
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[12px] font-semibold text-primary-on-dark">Arrived</p>
+          <h3 className="mt-0.5 font-display text-[22px] font-semibold tracking-[-0.02em] text-white">
+            Complete ride
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={finishing}
+          aria-label="Close finish ride panel"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#333336] text-[#cccccc] hover:text-white"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-      <h4 className='text-[22px] font-semibold text-[#0066cc] mt-3 mb-5'>Complete ride</h4>
-
-      {/* User */}
-      <div className='flex items-center justify-between mb-4'>
-        <div className='flex items-center gap-3'>
-          <img className='h-12 w-12 rounded-2xl object-cover' src={upfp} alt="User" />
-          <h4 className='text-[16px] font-semibold text-[#1d1d1f] capitalize'>
-            {props.ride?.user.fullname.firstname + " " + props.ride?.user.fullname.lastname}
+      <div className="flex items-center gap-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#333336] text-[14px] font-semibold text-white">
+          {getInitials(ride?.user, 'RD')}
+        </div>
+        <div className="min-w-0">
+          <h4 className="truncate text-[16px] font-semibold text-white capitalize">
+            {getPersonName(ride?.user, 'Cabzy Rider')}
           </h4>
-        </div>
-        <span className='text-[14px] font-semibold text-[#0066cc]'>{props.ride?.distance} kms</span>
-      </div>
-
-      {/* Route */}
-      <div className='bg-[#f5f5f7] rounded-2xl p-3 space-y-0'>
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-map-pin-3-line"></i>
-          </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.pickup}</p>
-        </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#1d1d1f]/5 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#1d1d1f] ri-map-pin-4-line"></i>
-          </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.destination}</p>
-        </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-timer-fill"></i>
-          </div>
-          <div>
-            <p className='text-[11px] text-[#86868b] uppercase tracking-wider'>Duration</p>
-            <span className='text-[15px] font-semibold text-[#1d1d1f]'>{props.ride?.duration} Mins</span>
-          </div>
+          <p className="text-[12.5px] text-[#a1a1a6] tabular">
+            {formatDistance(ride?.distance)} · {formatDuration(ride?.duration)}
+          </p>
         </div>
       </div>
 
-      {/* Fare breakdown */}
-      <div className='mt-4 space-y-2.5'>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Base fare</span>
-          <span className='text-[14px] text-[#86868b]'>₹{fare}</span>
+      <div className="mt-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <RouteLine pickup={ride?.pickup} destination={ride?.destination} tone="dark" compact />
+      </div>
+
+      <div className="mt-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4 text-[13.5px] space-y-2.5">
+        <div className="flex justify-between text-[#a1a1a6]">
+          <span>Collect cash from rider</span>
+          <span className="font-mono font-semibold text-white tabular">{formatCurrency(totalFare)}</span>
         </div>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Platform fee</span>
-          <span className='text-[14px] text-[#86868b]'>₹{platformFee}</span>
+        <div className="flex justify-between text-[#a1a1a6]">
+          <span>Platform fee (25%)</span>
+          <span className="font-mono tabular">−{formatCurrency(platformFee)}</span>
         </div>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Your earning</span>
-          <span className='text-[14px] text-[#0066cc] font-semibold'>₹{earn}</span>
-        </div>
-        <div className='divider' />
-        <div className='flex justify-between'>
-          <span className='text-[16px] font-semibold text-[#1d1d1f]'>Total</span>
-          <span className='text-[16px] font-semibold text-[#1d1d1f]'>₹{totalfare}</span>
+        <div className="h-px bg-white/[0.1]" />
+        <div className="flex justify-between text-[15px] font-semibold text-white">
+          <span>Net earning (75%)</span>
+          <span className="font-mono text-primary-on-dark tabular">{formatCurrency(captainEarning)}</span>
         </div>
       </div>
 
-      {/* Button */}
-      <button onClick={endRide} className='btn-hero w-full mt-auto mb-4'>
+      <p className="mt-4 text-center text-[12px] text-[#8e8e93]">
+        Confirm once the rider has exited safely and cash payment is settled.
+      </p>
+
+      <AppleButton
+        variant="primary"
+        size="lg"
+        loading={finishing}
+        loadingText="Finishing…"
+        onClick={handleEndRide}
+        className="mt-auto w-full"
+      >
         Finish Ride
-      </button>
+      </AppleButton>
     </div>
   )
 }
-
-export default FinishRide

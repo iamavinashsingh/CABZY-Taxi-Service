@@ -1,23 +1,36 @@
-import React from 'react'
-import axios from 'axios'
+import { useContext, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api, clearSession } from '@/lib/api'
+import { UserDataContext } from '@/context/UserContext'
+import { SocketContext } from '@/context/SocketContext'
+import CabzyLoadingScreen from '@/components/mobility/CabzyLoadingScreen'
 
 export const UserLogout = () => {
-  const token = localStorage.getItem('token')
   const navigate = useNavigate()
+  const { clearUser } = useContext(UserDataContext)
+  const { syncSocketAuth } = useContext(SocketContext)
 
-  axios.get(`${import.meta.env.VITE_API_URL}/users/logout`, {
-    headers: { Authorization: `Bearer ${token}` }
-  }).then((response) => {
-    if (response.status === 200) { localStorage.removeItem('token'); navigate('/login') }
-  })
+  useEffect(() => {
+    let active = true
+    api
+      .get('/users/logout')
+      .catch(() => {
+        // Proceed with client session clear even if server token already expired
+      })
+      .finally(() => {
+        if (!active) return
+        clearSession()
+        clearUser()
+        syncSocketAuth()
+        navigate('/login', { replace: true })
+      })
 
-  return (
-    <div className='h-screen mesh-gradient flex flex-col items-center justify-center gap-4'>
-      <div className='loading-spinner !w-10 !h-10' />
-      <p className='text-[14px] text-[#86868b]'>Signing out...</p>
-    </div>
-  )
+    return () => {
+      active = false
+    }
+  }, [navigate, clearUser, syncSocketAuth])
+
+  return <CabzyLoadingScreen message="Signing you out" tone="light" />
 }
 
 export default UserLogout

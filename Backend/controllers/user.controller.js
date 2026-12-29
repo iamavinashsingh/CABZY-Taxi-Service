@@ -1,86 +1,82 @@
-const userModel = require('../models/user.model');  // importing the user model
-const blackListTokenModel = require('../models/blackListToken.model'); // importing the blackListToken model
-const userService = require('../services/user.service');  // importing the createService function from user.service.js
-const {validationResult} = require('express-validator');   // for validation results
+const userModel = require('../models/user.model');
+const blackListTokenModel = require('../models/blackListToken.model');
+const userService = require('../services/user.service');
+const { validationResult } = require('express-validator');
+const { getCookieOptions } = require('../middlewares/security.middleware');
+const { extractToken } = require('../middlewares/auth.middleware');
 
-
-
-
-// EXPORTING REGISTER USER FUNCTION
-
-module.exports.registerUser = async (req,res,next)=>{
+module.exports.registerUser = async (req, res) => {
     const errors = validationResult(req);
-    // check if there are any errors
-    if(!errors.isEmpty()){
-        return res.status(400).json({errors: errors.array()});
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
-    // asking data from the user
-    const {fullname,email,password} = req.body;
+    const { fullname, email, password } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
 
-    // checking if user already exists
-    const isUserAlready = await userModel.findOne({ email });
-
+    const isUserAlready = await userModel.findOne({ email: normalizedEmail }).lean();
     if (isUserAlready) {
-        return res.status(400).json({ message: 'User already exist' });
+        return res.status(409).json({ message: 'An account with this email already exists' });
     }
 
-    // hashing password ( called form user.model.js [its hashPassword function])
     const hashedPassword = await userModel.hashPassword(password);
 
     const user = await userService.createUser({
-        firstname:fullname.firstname,
-        lastname:fullname.lastname,
-        email,
-        password:hashedPassword});
+        firstname: fullname.firstname.trim(),
+        lastname: fullname.lastname.trim(),
+        email: normalizedEmail,
+        password: hashedPassword,
+    });
 
-        const token = user.generateAuthToken();
-    res.status(201).json({token,user});
-}
+    const token = user.generateAuthToken();
+    res.cookie('token', token, getCookieOptions());
+    return res.status(201).json({ token, user });
+};
 
-// EXPORTING LOGIN USER FUNCTION
-
-module.exports.loginUser = async(req,res,next)=>{
-
-    // checking for validation errors
+module.exports.loginUser = async (req, res) => {
     const errors = validationResult(req);
-    if(!errors.isEmpty()){
-        return res.status(400).json({errors:errors.array()});
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
-    const{email,password} = req.body;
+    const { email, password } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const user =  await userModel.findOne({email}).select('+password');  // finding user by email and selecting its password [ used select here becuase we have set select : false in user.model.js]
-    // if user not found
-    if(!user){
-        return res.status(401).json({message : 'Invalid Email or Password'});
+    const user = await userModel.findOne({ email: normalizedEmail }).select('+password');
+    if (!user) {
+        return res.status(401).json({ message: 'Invalid email or password' });
     }
 
-    // if user found :- checking password
-    const isMatch = await user.comparePassword(password);  // comparing password [used comparePassword function(method) from user.model.js]
-
-    if(!isMatch){
-        return res.status(401).json({message : 'Invalid Email or Password'});
+    const isMatch = await user.comparePassword(password);
+    if (!isMatch) {
+        return res.status(401).json({ message: 'Invalid email or password' });
     }
-    const token = await user.generateAuthToken();  // generating token [used generateAuthToken function(method) from user.model.js]
-    res.cookie('token',token);  // setting token in cookie
-    res.status(200).json({token,user});
-}
 
-// EXPORTING GET USER PROFILE FUNCTION
+    const token = user.generateAuthToken();
+    res.cookie('token', token, getCookieOptions());
+    return res.status(200).json({ token, user: user.toJSON() });
+};
 
-module.exports.getUserProfile = async(req,res,next)=>{
-    res.status(200).json(req.user); 
-}
+module.exports.getUserProfile = async (req, res) => {
+    return res.status(200).json(req.user);
+};
 
-// EXPORTING LOGOUT USER FUNCTION
+module.exports.logoutUser = async (req, res) => {
+    const token = req.token || extractToken(req);
+    const cookieOpts = getCookieOptions();
+    res.clearCookie('token', {
+        httpOnly: cookieOpts.httpOnly,
+        secure: cookieOpts.secure,
+        sameSite: cookieOpts.sameSite,
+    });
 
-module.exports.logoutUser = async (req, res, next) => {
-    res.clearCookie('token');
-    const token = req.cookies.token || req.headers.authorization.split(' ')[ 1 ];
+    if (token) {
+        await blackListTokenModel.findOneAndUpdate(
+            { token },
+            { token },
+            { upsert: true, new: true }
+        );
+    }
 
-    await blackListTokenModel.create({ token });
-
-    res.status(200).json({ message: 'Logged out' });
-
-}
+    return res.status(200).json({ message: 'Logged out' });
+};

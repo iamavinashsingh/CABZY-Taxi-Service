@@ -1,37 +1,88 @@
-import React from 'react'
+import { Suspense, lazy } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import './App.css'
-import Start from './pages/Start'
-import Home from './pages/Home'
-import CaptainHome from './pages/CaptainHome'
-import {Routes , Route} from 'react-router-dom'
-import UserLogIn from './pages/UserLogIn'
-import UserSignUp from './pages/UserSignUp'
-import CaptainLogIn from './pages/CaptainLogIn'
-import CaptainSignUp from './pages/CaptainSignUp'
+import CabzyLoadingScreen from './components/mobility/CabzyLoadingScreen'
+import AuthPortal from './pages/AuthPortal'
 import UserProtectWrapper from './pages/UserProtectWrapper'
-import UserLogout from './pages/UserLogout'
 import CaptainProtectWrapper from './pages/CaptainProtectWrapper'
-import CaptainLogout from './pages/CaptainLogout'
-import Riding from './pages/Riding'
-import CaptainRiding from './pages/CaptainRiding'
+
+const Start = lazy(() => import('./pages/Start'))
+const Home = lazy(() => import('./pages/Home'))
+const Riding = lazy(() => import('./pages/Riding'))
+const UserLogout = lazy(() => import('./pages/UserLogout'))
+const CaptainHome = lazy(() => import('./pages/CaptainHome'))
+const CaptainRiding = lazy(() => import('./pages/CaptainRiding'))
+const CaptainLogout = lazy(() => import('./pages/CaptainLogout'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+const AUTH_PATHS = new Set(['/login', '/signup', '/captain-login', '/captain-signup'])
 
 function App() {
+  const location = useLocation()
+
+  // Keep ONE persistent AuthPortal mounted across all 4 auth routes for zero-lag transitions
+  if (AUTH_PATHS.has(location.pathname)) {
+    return <AuthPortal />
+  }
+
   return (
-    <div className='min-h-screen bg-canvas text-ink font-sans antialiased'>
+    <Suspense fallback={<CabzyLoadingScreen message="Loading Cabzy…" tone="light" />}>
       <Routes>
-        <Route path="/riding" element={ <UserProtectWrapper> <Riding /> </UserProtectWrapper> } />
-        <Route path="/home" element={ <UserProtectWrapper> <Home /> </UserProtectWrapper> } />
-        <Route path='/users/logout' element={ <UserProtectWrapper> <UserLogout /> </UserProtectWrapper> } />
-        <Route path="/captain-home" element={ <CaptainProtectWrapper> <CaptainHome /> </CaptainProtectWrapper> } />
-        <Route path="/captains/logout" element={ <CaptainProtectWrapper> <CaptainLogout /> </CaptainProtectWrapper> } />
-        <Route path="/captain-riding" element={ <CaptainProtectWrapper> <CaptainRiding /> </CaptainProtectWrapper> } />       
         <Route path="/" element={<Start />} />
-        <Route path="/login" element={<UserLogIn />} />
-        <Route path="/signup" element={<UserSignUp />} />
-        <Route path="/captain-login" element={<CaptainLogIn />} />
-        <Route path="/captain-signup" element={<CaptainSignUp />} />     
+
+        <Route
+          path="/home"
+          element={
+            <UserProtectWrapper>
+              <Home />
+            </UserProtectWrapper>
+          }
+        />
+        <Route
+          path="/riding"
+          element={
+            <UserProtectWrapper>
+              <Riding />
+            </UserProtectWrapper>
+          }
+        />
+        <Route
+          path="/users/logout"
+          element={
+            <UserProtectWrapper>
+              <UserLogout />
+            </UserProtectWrapper>
+          }
+        />
+
+        <Route
+          path="/captain-home"
+          element={
+            <CaptainProtectWrapper>
+              <CaptainHome />
+            </CaptainProtectWrapper>
+          }
+        />
+        <Route
+          path="/captain-riding"
+          element={
+            <CaptainProtectWrapper>
+              <CaptainRiding />
+            </CaptainProtectWrapper>
+          }
+        />
+        <Route
+          path="/captains/logout"
+          element={
+            <CaptainProtectWrapper>
+              <CaptainLogout />
+            </CaptainProtectWrapper>
+          }
+        />
+
+        <Route path="*" element={<NotFound />} />
       </Routes>
-    </div> 
+    </Suspense>
   )
 }
 

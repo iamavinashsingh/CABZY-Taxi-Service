@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cz-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#25272C"/>
+      <stop offset="55%" stop-color="#0E0F12"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="cz-rim" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#2997FF" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="cz-arc" x1="12" y1="14" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D2D7E0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#cz-bg)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="url(#cz-rim)" stroke-width="1.5"/>
+  <!-- Outer sweeping road ribbon forming stylized C -->
+  <path d="M46.5 20.5C42.9 16.5 37.7 14 32 14C21.5 14 13 22.06 13 32C13 41.94 21.5 50 32 50C38.6 50 44.3 46.8 47.8 41.8" stroke="url(#cz-arc)" stroke-width="5.2" stroke-linecap="round"/>
+  <!-- Inner highway horizon lane -->
+  <path d="M40.5 25.5C38.4 23.3 35.4 22 32 22C26.2 22 21.5 26.48 21.5 32C21.5 37.52 26.2 42 32 42C36 42 39.5 40 41.3 37" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="3" stroke-linecap="round"/>
+  <!-- Optical navigation spark (Action Sky Blue) -->
+  <path d="M35 32L51 25L44.5 32L48.5 36.5L35 32Z" fill="#2997FF" transform="translate(-1,-1)"/>
+</svg>

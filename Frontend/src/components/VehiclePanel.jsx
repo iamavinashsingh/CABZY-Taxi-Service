@@ -1,48 +1,98 @@
-import React, { useState } from 'react'
-import bikeIcon from '../assets/bikeIcon.png'
-import cabIcon from '../assets/cabIcon.png'
-import autoIcon from '../assets/autoIcon.png'
+import { ArrowLeft } from 'lucide-react'
+import { cn, VEHICLE_CATALOG } from '@/lib/utils'
+import AppleButton from './apple/AppleButton'
+import FareOdometer from './apple/FareOdometer'
 
-const VehiclePanel = (props) => {
-  const [selected, setSelected] = useState(null)
-
-  const vehicles = [
-    { key: 'car', icon: cabIcon, name: 'Cabzy Go', desc: '4 seats · Comfortable sedan', time: '3 min' },
-    { key: 'bike', icon: bikeIcon, name: 'Cabzy Bike', desc: '1 seat · Fastest option', time: '2 min' },
-    { key: 'auto', icon: autoIcon, name: 'Cabzy Auto', desc: '3 seats · Budget friendly', time: '1 min' },
-  ]
-
+export default function VehiclePanel({
+  fare = {},
+  loadingFare = false,
+  selectedVehicle,
+  onSelectVehicle,
+  onContinue,
+  onBack,
+  fareError = '',
+}) {
   return (
-    <div>
-      <div className='sheet-handle' />
-      <h5 onClick={() => props.setVehiclePanel(false)}
-        className='absolute top-3 right-5 text-[#86868b] cursor-pointer hover:text-[#1d1d1f] transition-colors'>
-        <i className="text-2xl ri-close-line"></i>
-      </h5>
-      <h3 className='text-[22px] font-semibold text-[#1d1d1f] mb-1'>Choose a ride</h3>
-      <p className='text-[14px] text-[#86868b] mb-5'>Select the vehicle that suits your trip</p>
-
-      <div className='space-y-3'>
-        {vehicles.map(v => (
-          <div key={v.key}
-            onClick={() => { setSelected(v.key); props.setConfirmRidePanel(true); props.setVehicle(v.key); }}
-            className={`ride-card flex items-center gap-4 ${selected === v.key ? 'selected' : ''}`}>
-            <div className='w-16 h-16 rounded-2xl bg-gradient-to-br from-[#f5f5f7] to-[#e8e8ed] flex items-center justify-center flex-shrink-0'>
-              <img className='h-10' src={v.icon} alt={v.name} />
-            </div>
-            <div className='flex-1 min-w-0'>
-              <div className='flex items-center gap-2'>
-                <h4 className='text-[16px] font-semibold text-[#1d1d1f]'>{v.name}</h4>
-                <span className='text-[11px] text-[#0066cc] bg-[#0066cc]/8 px-2 py-0.5 rounded-full font-medium'>{v.time}</span>
-              </div>
-              <p className='text-[13px] text-[#86868b] mt-0.5'>{v.desc}</p>
-            </div>
-            <span className='text-[18px] font-bold text-[#1d1d1f]'>₹{props.fare?.[v.key] || '—'}</span>
-          </div>
-        ))}
+    <div className="flex flex-col">
+      <div className="mb-4 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to route search"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d2d2d7] bg-[#f5f5f7] text-ink transition-transform active:scale-95"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <h3 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-ink">
+            Choose a ride
+          </h3>
+          <p className="text-[12.5px] text-[#6e6e73]">Upfront fares based on distance</p>
+        </div>
       </div>
+
+      {fareError && (
+        <div className="mb-3 rounded-[12px] border border-[#ff3b30]/25 bg-[#ff3b30]/8 px-3.5 py-2.5 text-[13px] text-[#d70015]">
+          {fareError}
+        </div>
+      )}
+
+      <div className="space-y-2.5">
+        {VEHICLE_CATALOG.map((vehicle) => {
+          const isSelected = selectedVehicle === vehicle.key
+          const price = fare?.[vehicle.key]
+          const seatText = vehicle.key === 'car' ? '4–6 seats' : vehicle.key === 'auto' ? '3 seats' : '1 seat'
+
+          return (
+            <button
+              key={vehicle.key}
+              type="button"
+              onClick={() => onSelectVehicle(vehicle.key)}
+              className={cn(
+                'flex w-full items-center gap-3.5 rounded-[16px] border p-3 text-left transition-colors duration-150',
+                isSelected
+                  ? 'border-primary bg-primary/[0.04] ring-1 ring-primary'
+                  : 'border-[#e0e0e0] bg-white hover:border-[#b0b0b5]'
+              )}
+            >
+              <div className="flex h-16 w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[#f5f5f7]">
+                <img
+                  src={vehicle.image}
+                  alt={vehicle.name}
+                  className="h-full w-full scale-105 object-contain mix-blend-multiply"
+                />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-[15.5px] font-semibold text-ink">{vehicle.name}</p>
+                <p className="mt-0.5 truncate text-[12.5px] text-[#6e6e73]">
+                  {seatText} · {vehicle.etaRange}
+                </p>
+              </div>
+
+              <div className="shrink-0 text-right">
+                {loadingFare ? (
+                  <div className="ml-auto h-5 w-14 rounded skeleton-light" />
+                ) : (
+                  <FareOdometer value={price} className="text-[17px] font-semibold text-ink" />
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      <AppleButton
+        variant="primary"
+        size="lg"
+        disabled={!selectedVehicle || loadingFare || !Number.isFinite(Number(fare?.[selectedVehicle]))}
+        onClick={onContinue}
+        className="mt-5 w-full"
+      >
+        {selectedVehicle
+          ? `Continue with ${VEHICLE_CATALOG.find((v) => v.key === selectedVehicle)?.name}`
+          : 'Choose a vehicle'}
+      </AppleButton>
     </div>
   )
 }
-
-export default VehiclePanel

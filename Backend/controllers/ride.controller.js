@@ -1,151 +1,197 @@
-const rideService = require('../services/ride.service');
 const { validationResult } = require('express-validator');
+const rideService = require('../services/ride.service');
 const mapService = require('../services/maps.service');
 const { sendMessageToSocketId } = require('../socket');
 const rideModel = require('../models/ride.model');
-const { getAddressCoordinate, getCaptainsInTheRadius } = require("../services/maps.service");
-
-
-
-
-//================================================ CREATE RIDE =================================================
 
 module.exports.createRide = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
-    const { userId, pickup, destination, vehicleType } = req.body;
-    console.log("Received Ride Data:", req.body);
+    const { pickup, destination, vehicleType } = req.body;
+    const ride = await rideService.createRide({
+        user: req.user._id,
+        pickup,
+        destination,
+        vehicleType,
+    });
 
-    
+    const pickupCoords = mapService.parseCoordinateString(pickup);
+    res.status(201).json(ride);
+
+    if (!pickupCoords) {
+        return;
+    }
+
     try {
-        const ride = await rideService.createRide({ user: req.user ? req.user._id : null, pickup, destination, vehicleType });
-        console.log("Ride Created Successfully:", ride);
-        res.status(201).json(ride);  
-    
-        if (!pickup || !pickup[0] || !pickup[1]) {
-            console.error(" ERROR: Invalid pickup ", pickup);
-            return;
-        }
-        console.log("Pickup", pickup);
-        
-        const [pickLat, pickLng] = pickup.split(',');
-        const pickupLat = parseFloat(pickLat);
-        const pickupLng = parseFloat(pickLng);
-        console.log("Lat:", pickupLat,"Lng:",pickupLng );
+        const captainsInRadius = await mapService.getCaptainsInTheRadius(
+            pickupCoords.lat,
+            pickupCoords.lng,
+            5
+        );
 
-        const captainsInRadius = await mapService.getCaptainsInTheRadius(pickupLat, pickupLng,5);
-        console.log("Captains in radius:", captainsInRadius)
-        ride.otp = ""
-        const rideWithUser = await rideModel.findOne({ _id: ride._id }).populate('user');
-        captainsInRadius.forEach(captain => {
-            console.log(` Sending ride to Captain: ${captain.socketId}`);
-            sendMessageToSocketId(captain.socketId, {
-                event: 'new-ride',
-                data: rideWithUser
-            });
+        const rideWithUser = await rideModel
+            .findById(ride._id)
+            .populate('user')
+            .lean();
+
+        if (!rideWithUser) return;
+        delete rideWithUser.otp;
+
+        captainsInRadius.forEach((captain) => {
+            if (captain.socketId) {
+                sendMessageToSocketId(captain.socketId, {
+                    event: 'new-ride',
+                    data: rideWithUser,
+                });
+            }
         });
-
     } catch (err) {
-        console.log(err);
-        return res.status(500).json({ message: err.message });
+        console.error('[Ride Dispatch Error]', err.message);
     }
 };
-
-//================================================ GET FARE =================================================
 
 module.exports.getFare = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
     const { pickup, destination } = req.query;
-
-    try {
-        console.log("Received pickup and destination:", pickup, destination);
-        const fare = await rideService.getFare(pickup, destination);
-        return res.status(200).json(fare);
-    } catch (err) {
-        return res.status(500).json({ message: err.message });
-    }
+    const fare = await rideService.getFare(pickup, destination);
+    return res.status(200).json(fare);
 };
-
-//================================================ CONFIRM RIDE =================================================
 
 module.exports.confirmRide = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
     const { rideId } = req.body;
+    const ride = await rideService.confirmRide({ rideId, captain: req.captain });
 
-    try {
-        const ride = await rideService.confirmRide({ rideId, captain: req.captain });
-
-        console.log("🚀 Emitting ride-confirmed event to:", ride.user.socketId);
-
+    if (ride.user?.socketId) {
         sendMessageToSocketId(ride.user.socketId, {
             event: 'ride-confirmed',
-            data: ride
+            data: ride,
         });
-
-        return res.status(200).json(ride);
-    } catch (err) {
-        console.log(err);
-        return res.status(500).json({ message: err.message });
     }
-};
 
-//================================================ START RIDE =================================================
+    const safeRideForCaptain = ride.toJSON();
+    delete safeRideForCaptain.otp;
+    return res.status(200).json(safeRideForCaptain);
+};
 
 module.exports.startRide = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
     const { rideId, otp } = req.query;
+    const ride = await rideService.startRide({ rideId, otp, captain: req.captain });
 
-    try {
-        const ride = await rideService.startRide({ rideId, otp, captain: req.captain });
-
-        console.log(ride);
-
+    if (ride.user?.socketId) {
         sendMessageToSocketId(ride.user.socketId, {
             event: 'ride-started',
-            data: ride
+            data: ride,
         });
-
-        return res.status(200).json(ride);
-    } catch (err) {
-        return res.status(500).json({ message: err.message });
     }
-};
 
-//================================================ END RIDE =================================================
+    return res.status(200).json(ride);
+};
 
 module.exports.endRide = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
     }
 
     const { rideId } = req.body;
+    const ride = await rideService.endRide({ rideId, captain: req.captain });
 
-    try {
-        const ride = await rideService.endRide({ rideId, captain: req.captain });
-
+    if (ride.user?.socketId) {
         sendMessageToSocketId(ride.user.socketId, {
             event: 'ride-ended',
-            data: ride
+            data: ride,
         });
-
-        return res.status(200).json(ride);
-    } catch (err) {
-        return res.status(500).json({ message: err.message });
     }
+
+    return res.status(200).json(ride);
+};
+
+module.exports.cancelRide = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg, errors: errors.array() });
+    }
+
+    const { rideId } = req.body;
+    const actorRole = req.captain ? 'captain' : 'user';
+    const actorId = req.captain ? req.captain._id : req.user._id;
+
+    const ride = await rideService.cancelRide({ rideId, actorId, actorRole });
+
+    const recipientSocketId = actorRole === 'captain'
+        ? ride.user?.socketId
+        : ride.captain?.socketId;
+
+    if (recipientSocketId) {
+        sendMessageToSocketId(recipientSocketId, {
+            event: 'ride-cancelled',
+            data: { rideId: ride._id, cancelledBy: actorRole },
+        });
+    }
+
+    return res.status(200).json(ride);
+};
+
+module.exports.getUserRideHistory = async (req, res) => {
+    const rides = await rideModel
+        .find({ user: req.user._id })
+        .populate('captain', 'fullname vehicle')
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean();
+
+    return res.status(200).json({ rides });
+};
+
+module.exports.getCaptainRideHistory = async (req, res) => {
+    const rides = await rideModel
+        .find({ captain: req.captain._id })
+        .populate('user', 'fullname')
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean();
+
+    return res.status(200).json({ rides });
+};
+
+module.exports.getActiveUserRide = async (req, res) => {
+    const ride = await rideModel
+        .findOne({
+            user: req.user._id,
+            status: { $in: ['pending', 'accepted', 'ongoing'] },
+        })
+        .populate('captain', 'fullname vehicle location')
+        .select('+otp')
+        .sort({ createdAt: -1 });
+
+    return res.status(200).json({ ride: ride || null });
+};
+
+module.exports.getActiveCaptainRide = async (req, res) => {
+    const ride = await rideModel
+        .findOne({
+            captain: req.captain._id,
+            status: { $in: ['accepted', 'ongoing'] },
+        })
+        .populate('user', 'fullname')
+        .sort({ createdAt: -1 });
+
+    return res.status(200).json({ ride: ride || null });
 };

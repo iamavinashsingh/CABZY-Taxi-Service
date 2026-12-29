@@ -1,32 +1,53 @@
-import React, { useContext, useEffect, useState } from 'react'
-import { CaptainDataContext } from '../context/CaptainContext'
+import { useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { CaptainDataContext } from '@/context/CaptainContext'
+import { SocketContext } from '@/context/SocketContext'
+import { api, clearSession, getStoredToken } from '@/lib/api'
+import CabzyLoadingScreen from '@/components/mobility/CabzyLoadingScreen'
 
-const CaptainProtectWrapper = ({ children }) => {
-  const token = localStorage.getItem('token')
+export default function CaptainProtectWrapper({ children }) {
   const navigate = useNavigate()
-  const { captain, setCaptain } = useContext(CaptainDataContext)
-  const [isLoading, setIsLoading] = useState(true)
+  const { captain, setCaptain, clearCaptain } = useContext(CaptainDataContext)
+  const { syncSocketAuth } = useContext(SocketContext)
+  const token = getStoredToken()
+  const [isLoading, setIsLoading] = useState(!captain?._id)
 
   useEffect(() => {
-    if (!token) { navigate('/captain-login') }
-    axios.get(`${import.meta.env.VITE_BASE_URL}/captains/profile`, {
-      headers: { Authorization: `Bearer ${token}` }
-    }).then(response => {
-      if (response.status === 200) { setCaptain(response.data.captain); setIsLoading(false) }
-    }).catch(err => { localStorage.removeItem('token'); navigate('/captain-login') })
-  }, [token])
+    if (!token) {
+      navigate('/captain-login', { replace: true })
+      return
+    }
+
+    if (captain?._id) {
+      setIsLoading(false)
+      syncSocketAuth()
+      return
+    }
+
+    let cancelled = false
+    api
+      .get('/captains/profile')
+      .then((response) => {
+        if (cancelled) return
+        setCaptain(response.data.captain)
+        syncSocketAuth()
+        setIsLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        clearSession()
+        clearCaptain()
+        navigate('/captain-login', { replace: true })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [token, captain?._id, setCaptain, clearCaptain, navigate, syncSocketAuth])
 
   if (isLoading) {
-    return (
-      <div className='h-screen mesh-gradient flex flex-col items-center justify-center gap-4'>
-        <div className='loading-spinner !w-10 !h-10' />
-        <p className='text-[14px] text-[#86868b]'>Loading your dashboard...</p>
-      </div>
-    )
+    return <CabzyLoadingScreen message="Opening captain console" tone="dark" />
   }
-  return <>{children}</>
-}
 
-export default CaptainProtectWrapper
+  return children
+}

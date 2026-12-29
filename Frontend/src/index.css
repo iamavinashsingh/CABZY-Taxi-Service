@@ -2,226 +2,237 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ──────────────────────────────────────────────
-   BASE LAYER — Global defaults (DESIGN.md)
-   ──────────────────────────────────────────── */
 @layer base {
+  :root {
+    --primary: #0066cc;
+    --primary-focus: #0071e3;
+    --primary-on-dark: #2997ff;
+    --ink: #1d1d1f;
+    --ink-muted-80: #333333;
+    --ink-muted-48: #6e6e73;
+    --canvas: #ffffff;
+    --canvas-parchment: #f5f5f7;
+    --surface-pearl: #fafafc;
+    --surface-tile-1: #272729;
+    --surface-tile-2: #2a2a2c;
+    --surface-tile-3: #252527;
+    --surface-black: #000000;
+    --hairline: #d2d2d7;
+    --divider-soft: #e8e8ed;
+    --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+
   *,
   *::before,
   *::after {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    box-sizing: border-box;
   }
 
   html {
-    font-size: 17px;             /* DESIGN.md body base */
+    font-size: 16px;
     scroll-behavior: smooth;
-  }
-
-  body {
-    @apply bg-canvas text-ink font-sans;
-    font-size: 17px;
-    line-height: 1.47;
-    letter-spacing: -0.374px;
-  }
-
-  ::selection {
-    background-color: rgba(0, 102, 204, 0.2);
+    background-color: #ffffff;
     color: #1d1d1f;
   }
 
-  /* Focus-visible for accessibility */
+  body {
+    @apply font-sans antialiased text-ink bg-canvas;
+    font-feature-settings: 'ss03', 'cv11';
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: rgba(0, 102, 204, 0.18);
+    color: #1d1d1f;
+  }
+
   :focus-visible {
     outline: 2px solid #0071e3;
     outline-offset: 2px;
   }
 
-  input, select, textarea {
+  input,
+  select,
+  textarea,
+  button {
     font-family: inherit;
   }
 }
 
-/* ──────────────────────────────────────────────
-   COMPONENT LAYER — Reusable design-system classes
-   ──────────────────────────────────────────── */
 @layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 
-  /* ── Primary Blue Pill CTA ── */
-  .btn-primary {
-    @apply inline-flex items-center justify-center
-           bg-primary text-on-primary
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           rounded-pill
-           px-[22px] py-[11px]
-           transition-transform duration-150 ease-out
+  /* ── Pure Apple Button Grammars (Text-Only, Flat, No Glass) ── */
+  .apple-btn-primary {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-6 rounded-full
+           bg-primary text-white
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#0071e3]
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100
            cursor-pointer select-none;
   }
-  .btn-primary:active {
-    transform: scale(0.95);
-  }
-  .btn-primary:focus-visible {
-    outline: 2px solid #0071e3;
-    outline-offset: 2px;
-  }
 
-  /* ── Secondary Ghost Pill ── */
-  .btn-secondary-pill {
-    @apply inline-flex items-center justify-center
-           bg-transparent text-primary
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           border border-primary
-           rounded-pill
-           px-[22px] py-[11px]
-           transition-transform duration-150 ease-out
+  .apple-btn-primary-lg {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-12 px-7 rounded-full
+           bg-primary text-white
+           font-normal text-[17px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#0071e3]
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100
            cursor-pointer select-none;
   }
-  .btn-secondary-pill:active {
-    transform: scale(0.95);
-  }
 
-  /* ── Dark Utility Button ── */
-  .btn-dark-utility {
-    @apply inline-flex items-center justify-center
-           bg-ink text-on-dark
-           font-normal text-[14px] leading-[1.29] tracking-[-0.224px]
-           rounded-sm
-           px-[15px] py-[8px]
-           transition-transform duration-150 ease-out
+  .apple-btn-outline {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-6 rounded-full
+           bg-transparent text-primary border border-primary
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,color,transform,opacity] duration-150 ease-out
+           hover:bg-primary hover:text-white
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100
            cursor-pointer select-none;
   }
-  .btn-dark-utility:active {
-    transform: scale(0.95);
-  }
 
-  /* ── Icon Circular Button ── */
-  .btn-icon-circular {
-    @apply flex items-center justify-center
-           w-[44px] h-[44px]
-           bg-surface-chip/60 text-ink
-           rounded-full
-           transition-transform duration-150 ease-out
+  .apple-btn-outline-dark {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-6 rounded-full
+           bg-transparent text-primary-on-dark border border-primary-on-dark
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,color,transform,opacity] duration-150 ease-out
+           hover:bg-primary-on-dark hover:text-black
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100
            cursor-pointer select-none;
   }
-  .btn-icon-circular:active {
-    transform: scale(0.95);
-  }
 
-  /* ── Store Hero CTA ── */
-  .btn-store-hero {
-    @apply inline-flex items-center justify-center
-           bg-primary text-on-primary
-           font-light text-[18px] leading-[1.0]
-           rounded-pill
-           px-[28px] py-[14px]
-           transition-transform duration-150 ease-out
+  .apple-btn-dark {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-5 rounded-[8px]
+           bg-ink text-white
+           font-normal text-[14px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#333336]
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100
            cursor-pointer select-none;
   }
-  .btn-store-hero:active {
-    transform: scale(0.95);
+
+  .apple-btn-neutral-light {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-5 rounded-full
+           bg-[#e8e8ed] text-ink
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#dcdce2]
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed
+           cursor-pointer select-none;
   }
 
-  /* ── Pill Input Field ── */
-  .input-field {
-    @apply w-full
-           bg-canvas text-ink
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           border border-hairline
-           rounded-pill
-           px-5 py-3
-           outline-none
-           transition-all duration-200 ease-out;
-  }
-  .input-field::placeholder {
-    @apply text-ink-muted-48;
-  }
-  .input-field:focus {
-    border-color: #0071e3;
-    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
+  .apple-btn-neutral-dark {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-5 rounded-full
+           bg-[#333336] text-white
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#424245]
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed
+           cursor-pointer select-none;
   }
 
-  /* ── Pill Input on Dark Surface ── */
-  .input-field-dark {
-    @apply w-full
-           bg-white/10 text-on-dark
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           border border-white/20
-           rounded-pill
-           px-5 py-3
-           outline-none
-           transition-all duration-200 ease-out;
-  }
-  .input-field-dark::placeholder {
-    @apply text-white/50;
-  }
-  .input-field-dark:focus {
-    border-color: #2997ff;
-    box-shadow: 0 0 0 3px rgba(41, 151, 255, 0.2);
-    background: rgba(255, 255, 255, 0.15);
+  .apple-btn-danger {
+    @apply inline-flex items-center justify-center whitespace-nowrap
+           h-11 px-5 rounded-full
+           bg-transparent text-[#ff3b30] border border-[#ff3b30]/40
+           font-normal text-[15px] leading-none tracking-[-0.015em]
+           transition-[background-color,transform,opacity] duration-150 ease-out
+           hover:bg-[#ff3b30]/10
+           active:scale-[0.96]
+           disabled:opacity-40 disabled:cursor-not-allowed
+           cursor-pointer select-none;
   }
 
-  /* ── Text Link ── */
-  .text-link {
-    @apply text-primary
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           cursor-pointer transition-opacity duration-150;
-  }
-  .text-link:hover {
-    opacity: 0.8;
-  }
-
-  .text-link-on-dark {
-    @apply text-primary-on-dark
-           font-normal text-[17px] leading-[1.47] tracking-[-0.374px]
-           cursor-pointer transition-opacity duration-150;
-  }
-  .text-link-on-dark:hover {
-    opacity: 0.8;
+  /* ── Pure Apple Form Inputs (Clean Hairlines, No Glass) ── */
+  .apple-input-light {
+    @apply w-full h-12 px-4 rounded-[12px]
+           bg-white text-ink text-[16px] tracking-[-0.01em]
+           border border-[#d2d2d7]
+           placeholder:text-[#86868b]
+           outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-out
+           hover:border-[#86868b]
+           focus:border-primary-focus focus:ring-[3px] focus:ring-primary-focus/20
+           disabled:bg-[#f5f5f7] disabled:text-[#6e6e73] disabled:cursor-not-allowed;
   }
 
-  /* ── Utility Card ── */
-  .card-utility {
-    @apply bg-canvas
-           border border-hairline
-           rounded-lg
-           p-lg-sp;
+  .apple-input-dark {
+    @apply w-full h-12 px-4 rounded-[12px]
+           bg-[#1c1c1e] text-white text-[16px] tracking-[-0.01em]
+           border border-[#3a3a3c]
+           placeholder:text-[#8e8e93]
+           outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-out
+           hover:border-[#636366]
+           focus:border-primary-on-dark focus:ring-[3px] focus:ring-primary-on-dark/25
+           disabled:bg-[#272729] disabled:text-[#98989d] disabled:cursor-not-allowed;
   }
 
-  /* ── Ride Info Row ── */
-  .ride-info-row {
-    @apply flex items-center gap-4 px-4 py-3
-           border-b border-divider-soft;
-  }
-  .ride-info-row:last-child {
-    @apply border-b-0;
+  /* ── Flat Utility Card ── */
+  .apple-card-light {
+    @apply bg-white border border-[#e0e0e0] rounded-[18px];
   }
 
-  /* ── Panel Sheet (bottom slide-up) ── */
-  .panel-sheet {
-    @apply fixed z-50 bottom-0 left-0 right-0
-           bg-canvas
-           rounded-t-[20px]
-           shadow-[0_-4px_30px_rgba(0,0,0,0.08)]
-           px-5 pb-8 pt-4;
+  .apple-card-dark {
+    @apply bg-[#272729] border border-white/[0.1] rounded-[18px];
   }
 
-  /* ── Panel Handle ── */
-  .panel-handle {
-    @apply w-9 h-1 bg-hairline rounded-full mx-auto mb-4;
+  .safe-bottom {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .safe-top {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
   }
 
-  /* ── Loading Spinner ── */
-  .loading-spinner {
-    @apply w-5 h-5 border-2 border-primary/30 border-t-primary
-           rounded-full animate-spin-slow;
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 
-/* ──────────────────────────────────────────────
-   HERE Maps — hide attribution
-   ──────────────────────────────────────────── */
-.H_imprint {
-  display: none !important;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-.H_Attribution {
-  display: none !important;
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
 }

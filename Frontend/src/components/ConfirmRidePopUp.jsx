@@ -1,124 +1,146 @@
-import React, { useState } from 'react'
-import upfp from '../assets/diyaPFP.jpg'
-import { Link } from 'react-router-dom'
-import axios from 'axios'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { AlertCircle, X } from 'lucide-react'
+import { api } from '@/lib/api'
+import { useToast } from '@/context/ToastContext'
+import { formatCurrency, formatDistance, getErrorMessage, getInitials, getPersonName } from '@/lib/utils'
+import RouteLine from './mobility/RouteLine'
+import OtpInput from './mobility/OtpInput'
+import AppleButton from './apple/AppleButton'
 
-const ConfirmRidePopUp = (props) => {
+export default function ConfirmRidePopUp({ ride, onStarted, onCancel }) {
   const [otp, setOtp] = useState('')
-  const totalfare = props.ride?.fare
-  const earn = Math.round(totalfare * 0.35)
-  const platformFee = Math.round(totalfare * 0.25)
-  const fare = Math.round(totalfare - earn - platformFee)
-  const navigate = useNavigate()
+  const [submitting, setSubmitting] = useState(false)
+  const [verified, setVerified] = useState(false)
+  const [error, setError] = useState('')
+  const toast = useToast()
+
+  const totalFare = Number(ride?.fare) || 0
+  const platformFee = Math.round(totalFare * 0.25)
+  const captainEarning = Math.max(0, totalFare - platformFee)
 
   const submitHandler = async (e) => {
-    e.preventDefault();
-    try {
-      const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/rides/start-ride`, {
-        params: { rideId: props.ride._id, otp: otp },
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (response.status === 200) {
-        props.setConfirmRidePopupPanel(false);
-        props.setRidePopupPanel(false);
-        navigate('/captain-riding', { state: { ride: props.ride } });
-      } else {
-        alert("Incorrect OTP! Please try again.");
-      }
-    } catch (error) {
-      console.error("Error in starting ride:", error.response?.data || error.message);
-      alert("Failed to start ride. Please try again.");
+    e.preventDefault()
+    if (!ride?._id) return
+    const cleanOtp = otp.replace(/\D/g, '')
+    if (cleanOtp.length !== 6) {
+      setError('Enter the complete 6-digit OTP from your rider.')
+      return
     }
-  };
+    setError('')
+    setSubmitting(true)
+    try {
+      const response = await api.get('/rides/start-ride', {
+        params: { rideId: ride._id, otp: cleanOtp },
+      })
+      setVerified(true)
+      toast.success('OTP verified. Trip started.')
+      window.setTimeout(() => onStarted?.(response.data || ride), 400)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Incorrect OTP. Please double-check with the rider.'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
-    <div className='h-full flex flex-col'>
-      <div className='sheet-handle mt-2' />
-      <h5 onClick={() => props.setConfirmRidePopup(false)}
-        className='absolute top-4 right-5 text-[#86868b] cursor-pointer hover:text-[#1d1d1f] transition-colors'>
-        <i className="text-2xl ri-close-line"></i>
-      </h5>
-
-      <h4 className='text-[22px] font-semibold text-[#1d1d1f] mt-3 mb-5'>Verify & Start</h4>
-
-      {/* User card */}
-      <div className='flex items-center justify-between mb-4'>
-        <div className='flex items-center gap-3'>
-          <img className='h-12 w-12 rounded-2xl object-cover' src={upfp} alt="User" />
-          <h4 className='text-[16px] font-semibold text-[#1d1d1f] capitalize'>
-            {props.ride?.user.fullname.firstname + " " + props.ride?.user.fullname.lastname}
-          </h4>
+    <div className="flex h-full flex-col text-white">
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[12px] font-semibold text-primary-on-dark">Pickup Verification</p>
+          <h3 className="mt-0.5 font-display text-[22px] font-semibold tracking-[-0.02em] text-white">
+            Verify OTP &amp; start
+          </h3>
         </div>
-        <div className='bg-[#0066cc] text-white text-[13px] font-bold px-3 py-1 rounded-xl'>
-          {props.ride?.distance}kms
-        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={submitting}
+          aria-label="Cancel ride confirmation"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#333336] text-[#cccccc] hover:text-white"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
-      {/* Route */}
-      <div className='bg-[#f5f5f7] rounded-2xl p-3 space-y-0'>
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-map-pin-3-line"></i>
+      <div className="flex items-center justify-between rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#333336] text-[14px] font-semibold text-white">
+            {getInitials(ride?.user, 'RD')}
           </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.pickup}</p>
-        </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#1d1d1f]/5 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#1d1d1f] ri-map-pin-4-line"></i>
+          <div className="min-w-0">
+            <h4 className="truncate text-[16px] font-semibold text-white capitalize">
+              {getPersonName(ride?.user, 'Cabzy Rider')}
+            </h4>
+            <p className="text-[12.5px] text-[#a1a1a6] tabular">{formatDistance(ride?.distance)} trip</p>
           </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.destination}</p>
+        </div>
+        <span className="font-mono text-[18px] font-semibold text-white tabular">
+          {formatCurrency(totalFare)}
+        </span>
+      </div>
+
+      <div className="mt-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <RouteLine pickup={ride?.pickup} destination={ride?.destination} tone="dark" compact />
+      </div>
+
+      <div className="mt-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4 text-[13.5px] space-y-2">
+        <div className="flex justify-between text-[#a1a1a6]">
+          <span>Rider fare</span>
+          <span className="font-mono tabular">{formatCurrency(totalFare)}</span>
+        </div>
+        <div className="flex justify-between text-[#a1a1a6]">
+          <span>Platform fee (25%)</span>
+          <span className="font-mono tabular">−{formatCurrency(platformFee)}</span>
+        </div>
+        <div className="h-px bg-white/[0.1]" />
+        <div className="flex justify-between font-semibold text-white">
+          <span>Your earning (75%)</span>
+          <span className="font-mono text-primary-on-dark tabular">{formatCurrency(captainEarning)}</span>
         </div>
       </div>
 
-      {/* Fare breakdown */}
-      <div className='mt-4 space-y-2.5'>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Base fare</span>
-          <span className='text-[14px] text-[#86868b]'>₹{fare}</span>
-        </div>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Platform fee</span>
-          <span className='text-[14px] text-[#86868b]'>₹{platformFee}</span>
-        </div>
-        <div className='flex justify-between'>
-          <span className='text-[14px] text-[#86868b]'>Your earning</span>
-          <span className='text-[14px] text-[#0066cc] font-semibold'>₹{earn}</span>
-        </div>
-        <div className='divider' />
-        <div className='flex justify-between'>
-          <span className='text-[16px] font-semibold text-[#1d1d1f]'>Total</span>
-          <span className='text-[16px] font-semibold text-[#1d1d1f]'>₹{totalfare}</span>
-        </div>
-      </div>
+      <form onSubmit={submitHandler} className="mt-auto pt-6">
+        <p className="mb-3 text-center text-[12px] font-semibold uppercase tracking-[0.08em] text-[#a1a1a6]">
+          Enter 6-digit rider OTP
+        </p>
 
-      {/* OTP */}
-      <form onSubmit={(e) => submitHandler(e)} className='mt-auto'>
-        <div className='mt-5 mb-4'>
-          <label className='text-[12px] font-medium text-[#86868b] uppercase tracking-wider mb-2 block text-center'>Enter ride OTP</label>
-          <input
-            value={otp} onChange={(e) => setOtp(e.target.value)}
-            type='number'
-            className='input-premium text-center font-mono tracking-[0.3em] text-[22px] font-bold'
-            placeholder='• • • •'
-            autoComplete="one-time-code"
-          />
-        </div>
-        <div className='flex gap-3'>
-          <button type='button'
-            onClick={() => { props.setRidePopupPanel(false); props.setConfirmRidePopupPanel(false); }}
-            className='btn-ghost flex-1'>
-            Cancel
-          </button>
-          <button type='submit' onClick={(e) => submitHandler(e)}
-            className='btn-hero flex-1'>
+        <OtpInput
+          value={otp}
+          onChange={(next) => {
+            setOtp(next)
+            if (error) setError('')
+          }}
+          error={Boolean(error)}
+          success={verified}
+          disabled={submitting}
+          tone="dark"
+        />
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-3 flex items-center justify-center gap-2 rounded-[12px] border border-[#ff453a]/35 bg-[#ff453a]/12 px-3 py-2 text-[12.5px] text-[#ffb4b0]"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <AppleButton variant="neutralDark" disabled={submitting || verified} onClick={onCancel}>
+            Cancel Ride
+          </AppleButton>
+          <AppleButton
+            type="submit"
+            variant="primary"
+            disabled={otp.length !== 6 || verified}
+            loading={submitting}
+            loadingText="Verifying…"
+          >
             Start Ride
-          </button>
+          </AppleButton>
         </div>
       </form>
     </div>
   )
 }
-
-export default ConfirmRidePopUp

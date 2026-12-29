@@ -1,70 +1,84 @@
-import React from 'react'
-import bikeIcon from '../assets/bikeIcon.png'
-import cabIcon from '../assets/cabIcon.png'
-import autoIcon from '../assets/autoIcon.png'
+import { ArrowLeft } from 'lucide-react'
+import { getVehicleMeta } from '@/lib/utils'
+import RouteLine from './mobility/RouteLine'
+import AppleButton from './apple/AppleButton'
+import FareOdometer from './apple/FareOdometer'
 
-const ConfirmRide = (props) => {
-  const icons = { bike: bikeIcon, car: cabIcon, auto: autoIcon };
+export default function ConfirmRide({
+  pickup,
+  destination,
+  vehicleType,
+  fare = {},
+  creating = false,
+  onConfirm,
+  onBack,
+}) {
+  const vehicle = getVehicleMeta(vehicleType)
+  const amount = fare?.[vehicleType]
 
   return (
-    <div>
-      <div className='sheet-handle' />
-      <h5 onClick={() => props.setConfirmRidePanel(false)}
-        className='absolute top-3 right-5 text-[#86868b] cursor-pointer hover:text-[#1d1d1f] transition-colors'>
-        <i className="text-2xl ri-close-line"></i>
-      </h5>
-      <h3 className='text-[22px] font-semibold text-[#1d1d1f] mb-5'>Confirm your ride</h3>
-
-      {/* Vehicle display */}
-      <div className='flex justify-center mb-5'>
-        <div className='w-20 h-20 rounded-3xl bg-gradient-to-br from-[#f5f5f7] to-[#e8e8ed] flex items-center justify-center float'>
-          <img className='h-12' src={icons[props.vehicleType]} alt="Vehicle" />
+    <div className="flex flex-col">
+      <div className="mb-4 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={creating}
+          aria-label="Back to vehicle selection"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d2d2d7] bg-[#f5f5f7] text-ink transition-transform active:scale-95 disabled:opacity-50"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <h3 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-ink">
+            Confirm your trip
+          </h3>
+          <p className="text-[12.5px] text-[#6e6e73]">Review route and upfront fare</p>
         </div>
       </div>
 
-      {/* Ride details */}
-      <div className='bg-[#f5f5f7] rounded-2xl p-4 space-y-0'>
-        <div className='flex items-center gap-3 py-3'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-map-pin-3-line"></i>
-          </div>
-          <div className='flex-1 min-w-0'>
-            <p className='text-[11px] text-[#86868b] uppercase tracking-wider'>Pickup</p>
-            <p className='text-[14px] text-[#1d1d1f] truncate'>{props.pickup}</p>
-          </div>
+      <div className="flex items-center gap-4 rounded-[16px] border border-[#e0e0e0] bg-[#f5f5f7] p-3.5">
+        <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-white">
+          <img
+            src={vehicle.image}
+            alt={vehicle.name}
+            className="h-full w-full scale-105 object-contain mix-blend-multiply"
+          />
         </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-3'>
-          <div className='w-8 h-8 rounded-xl bg-[#1d1d1f]/5 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#1d1d1f] ri-map-pin-4-line"></i>
-          </div>
-          <div className='flex-1 min-w-0'>
-            <p className='text-[11px] text-[#86868b] uppercase tracking-wider'>Destination</p>
-            <p className='text-[14px] text-[#1d1d1f] truncate'>{props.destination}</p>
-          </div>
-        </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-3'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-money-rupee-circle-line"></i>
-          </div>
-          <div>
-            <p className='text-[11px] text-[#86868b] uppercase tracking-wider'>Fare</p>
-            <h3 className='text-[17px] font-semibold text-[#1d1d1f]'>₹{props.fare[props.vehicleType]}</h3>
-          </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
+            {vehicle.baseNote}
+          </p>
+          <h4 className="mt-0.5 text-[17.5px] font-semibold text-ink">{vehicle.name}</h4>
+          <p className="text-[12.5px] text-[#6e6e73]">Est. arrival {vehicle.etaRange}</p>
         </div>
       </div>
 
-      <button onClick={() => {
-          props.setVehicleFound(true)
-          props.setConfirmRidePanel(false)
-          props.createRide()
-        }}
-        className='btn-hero w-full mt-5'>
-        Confirm Ride
-      </button>
+      <div className="mt-3.5 rounded-[16px] border border-[#e0e0e0] bg-white p-4">
+        <RouteLine pickup={pickup} destination={destination} animated />
+      </div>
+
+      <div className="mt-3.5 flex items-center justify-between rounded-[16px] bg-[#f5f5f7] px-4 py-3.5">
+        <div>
+          <p className="text-[14px] font-semibold text-ink">Cash on arrival</p>
+          <p className="text-[12px] text-[#6e6e73]">Estimated total fare</p>
+        </div>
+        <FareOdometer value={amount} className="text-[22px] font-semibold text-ink" />
+      </div>
+
+      <p className="mt-3 px-1 text-[12px] text-[#6e6e73]">
+        A unique 6-digit OTP is generated once a captain accepts.
+      </p>
+
+      <AppleButton
+        variant="primary"
+        size="lg"
+        loading={creating}
+        loadingText="Dispatching…"
+        onClick={onConfirm}
+        className="mt-4 w-full"
+      >
+        Confirm {vehicle.shortName}
+      </AppleButton>
     </div>
   )
 }
-
-export default ConfirmRide

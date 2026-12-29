@@ -1,73 +1,63 @@
-import React from 'react'
-import upfp from '../assets/diyaPFP.jpg'
+import { X } from 'lucide-react'
+import { formatDistance, formatDuration, getInitials, getPersonName } from '@/lib/utils'
+import RouteLine from './mobility/RouteLine'
+import StatusBadge from './mobility/StatusBadge'
+import AppleButton from './apple/AppleButton'
+import FareOdometer from './apple/FareOdometer'
 
-const RidePopUp = (props) => {
+export default function RidePopUp({ ride, accepting = false, onAccept, onDecline }) {
   return (
-    <div>
-      <div className='sheet-handle' />
-      <h5 onClick={() => props.setRidePopupPanel(false)}
-        className='absolute top-3 right-5 text-[#86868b] cursor-pointer hover:text-[#1d1d1f] transition-colors'>
-        <i className="text-2xl ri-close-line"></i>
-      </h5>
-
-      {/* Badge */}
-      <div className='inline-flex items-center gap-1.5 bg-[#0066cc]/10 text-[#0066cc] text-[12px] font-semibold px-3 py-1 rounded-full mb-4'>
-        <span className='w-2 h-2 rounded-full bg-[#0066cc] animate-pulse' />
-        New ride request
+    <div className="flex flex-col text-white">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <StatusBadge status="pending" label="Incoming request" tone="dark" />
+        <button
+          type="button"
+          onClick={onDecline}
+          disabled={accepting}
+          aria-label="Decline ride request"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#333336] text-[#cccccc] hover:text-white"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
-      {/* User + distance */}
-      <div className='flex items-center justify-between mb-4'>
-        <div className='flex items-center gap-3'>
-          <img className='h-12 w-12 rounded-2xl object-cover' src={upfp} alt="User" />
-          <h4 className='text-[17px] font-semibold text-[#1d1d1f] capitalize'>
-            {props.ride?.user.fullname.firstname + " " + props.ride?.user.fullname.lastname}
-          </h4>
-        </div>
-        <div className='bg-[#0066cc] text-white text-[14px] font-bold px-3.5 py-1.5 rounded-xl'>
-          {props.ride?.distance}km
-        </div>
-      </div>
-
-      <div className='divider' />
-
-      {/* Details */}
-      <div className='bg-[#f5f5f7] rounded-2xl p-3 mt-4 space-y-0'>
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-map-pin-3-line"></i>
+      <div className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#333336] text-[14px] font-semibold text-white">
+            {getInitials(ride?.user, 'RD')}
           </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.pickup}</p>
-        </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#1d1d1f]/5 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#1d1d1f] ri-map-pin-4-line"></i>
+          <div className="min-w-0">
+            <h4 className="truncate text-[16px] font-semibold text-white capitalize">
+              {getPersonName(ride?.user, 'Cabzy Rider')}
+            </h4>
+            <p className="text-[12.5px] text-[#a1a1a6] tabular">
+              {formatDistance(ride?.distance)} · {formatDuration(ride?.duration)}
+            </p>
           </div>
-          <p className='text-[14px] text-[#86868b] flex-1 truncate'>{props.ride?.destination}</p>
         </div>
-        <div className='h-px bg-white' />
-        <div className='flex items-center gap-3 py-2.5'>
-          <div className='w-8 h-8 rounded-xl bg-[#0066cc]/10 flex items-center justify-center flex-shrink-0'>
-            <i className="text-[14px] text-[#0066cc] ri-money-rupee-circle-line"></i>
-          </div>
-          <span className='text-[16px] font-semibold text-[#1d1d1f]'>₹{props.ride?.fare}</span>
+        <div className="shrink-0 text-right">
+          <p className="text-[11px] uppercase tracking-[0.06em] text-[#8e8e93]">Fare</p>
+          <FareOdometer value={ride?.fare} className="text-[20px] font-semibold text-primary-on-dark" />
         </div>
       </div>
 
-      {/* Buttons */}
-      <div className='flex gap-3 mt-5'>
-        <button onClick={() => props.setRidePopupPanel(false)}
-          className='btn-ghost flex-1'>
+      <div className="mt-3 rounded-[16px] border border-white/[0.1] bg-[#1c1c1e] p-4">
+        <RouteLine pickup={ride?.pickup} destination={ride?.destination} tone="dark" animated compact />
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <AppleButton variant="neutralDark" disabled={accepting} onClick={onDecline}>
           Decline
-        </button>
-        <button onClick={() => { props.setConfirmRidePopupPanel(true); props.confirmRide(); }}
-          className='btn-hero flex-1'>
-          Accept
-        </button>
+        </AppleButton>
+        <AppleButton
+          variant="primary"
+          loading={accepting}
+          loadingText="Accepting…"
+          onClick={onAccept}
+        >
+          Accept Ride
+        </AppleButton>
       </div>
     </div>
   )
 }
-
-export default RidePopUp

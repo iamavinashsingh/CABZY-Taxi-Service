@@ -1,25 +1,22 @@
-import React, { createContext, useState } from 'react'
+import { createContext, useCallback, useMemo, useState } from 'react'
 
-export const UserDataContext = createContext()
-
+export const UserDataContext = createContext(null)
 
 const UserContext = ({ children }) => {
+  const [user, setUser] = useState(null)
 
-    const [ user, setUser ] = useState({
-        email: '',
-        fullName: {
-            firstName: '',
-            lastName: ''
-        }
-    })
+  const clearUser = useCallback(() => setUser(null), [])
 
-    return (
-        <div>
-            <UserDataContext.Provider value={{ user, setUser }}>
-                {children}
-            </UserDataContext.Provider>
-        </div>
-    )
+  const value = useMemo(
+    () => ({ user, setUser, clearUser }),
+    [user, clearUser]
+  )
+
+  return (
+    <UserDataContext.Provider value={value}>
+      {children}
+    </UserDataContext.Provider>
+  )
 }
 
 export default UserContext
