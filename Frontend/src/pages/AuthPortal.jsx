@@ -222,7 +222,7 @@ export default function AuthPortal() {
                 >
                   {isCaptain
                     ? 'A quiet, dark cockpit for managing availability, verifying 6-digit OTPs, and tracking completed earnings.'
-                    : 'Compare upfront fares across Go, Auto, and Bike, track your captain live, and board with OTP verification.'}
+                    : 'Compare live dynamic fares across Go, Auto, and Bike, track your captain live, and board with OTP verification.'}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -232,7 +232,7 @@ export default function AuthPortal() {
                 tone={isCaptain ? 'dark' : 'light'}
                 origin={isCaptain ? 'Partner Zone' : 'Pickup'}
                 destination={isCaptain ? 'Next Dispatch' : 'Destination'}
-                distance={isCaptain ? 'Live GPS' : 'Upfront'}
+                distance={isCaptain ? 'Live GPS' : 'Dynamic'}
                 eta={isCaptain ? '75% Share' : 'OTP Ready'}
               />
             </div>

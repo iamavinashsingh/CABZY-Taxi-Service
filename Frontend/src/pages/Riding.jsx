@@ -1,6 +1,6 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Banknote, Home as HomeIcon, ShieldCheck } from 'lucide-react'
+import { Banknote, Home as HomeIcon, Mic, MicOff, Share2, ShieldCheck } from 'lucide-react'
 import { api } from '@/lib/api'
 import { SocketContext } from '@/context/SocketContext'
 import { UserDataContext } from '@/context/UserContext'
@@ -9,13 +9,16 @@ import {
   formatCurrency,
   formatDistance,
   formatDuration,
-  getInitials,
   getPersonName,
   getVehicleMeta,
 } from '@/lib/utils'
+import { getPaymentLabel } from '@/lib/navigation'
+import { getRiderPreferenceChips } from '@/lib/alerts'
 import LiveTracking from '@/components/LiveTracking'
+import Avatar from '@/components/mobility/Avatar'
 import RouteLine from '@/components/mobility/RouteLine'
 import StatusBadge from '@/components/mobility/StatusBadge'
+import SosButton from '@/components/mobility/SosButton'
 import CabzyLoadingScreen from '@/components/mobility/CabzyLoadingScreen'
 import { CabzyLogo } from '@/components/mobility/CabzyBrand'
 
@@ -31,12 +34,23 @@ export default function Riding() {
   const [captainCoords, setCaptainCoords] = useState(
     location.state?.ride?.captain?.location || null
   )
+  const [audioActive, setAudioActive] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const mediaStreamRef = useRef(null)
 
   useEffect(() => {
     if (user?._id) {
       emitJoin('user', user._id)
     }
   }, [user?._id, emitJoin])
+
+  useEffect(() => {
+    return () => {
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (ride) return
@@ -87,6 +101,57 @@ export default function Riding() {
     }
   }, [socket, navigate, toast])
 
+  const handleShareTrip = async () => {
+    if (!ride?._id) return
+    setSharing(true)
+    try {
+      let token = ride.shareToken
+      if (!token) {
+        const res = await api.post(`/rides/${ride._id}/share`)
+        token = res.data?.shareToken
+      }
+      if (!token) throw new Error('Unavailable')
+      const url = `${window.location.origin}/track/${token}`
+      if (navigator.share) {
+        await navigator.share({ title: 'Track my Cabzy trip', url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        toast.success('Live tracking link copied!')
+      }
+    } catch {
+      toast.info('Could not generate tracking link right now.')
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  const handleToggleAudioSafety = async () => {
+    if (!ride?._id) return
+    if (audioActive) {
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop())
+        mediaStreamRef.current = null
+      }
+      setAudioActive(false)
+      api.patch(`/rides/${ride._id}/audio-safety`, { active: false }).catch(() => {})
+      toast.info('Audio safety check-in stopped.')
+      return
+    }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        toast.error('Microphone is unavailable in this browser.')
+        return
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      mediaStreamRef.current = stream
+      setAudioActive(true)
+      api.patch(`/rides/${ride._id}/audio-safety`, { active: true }).catch(() => {})
+      toast.success('Audio safety check-in active for this trip.')
+    } catch {
+      toast.error('Microphone permission denied. Audio safety could not start.')
+    }
+  }
+
   if (loading || !ride) {
     return <CabzyLoadingScreen message="Syncing your active trip" tone="light" />
   }
@@ -96,6 +161,8 @@ export default function Riding() {
   const vehicleDesc = [captain?.vehicle?.color, captain?.vehicle?.model]
     .filter(Boolean)
     .join(' ') || vehicle.name
+  const prefChips = getRiderPreferenceChips(ride?.riderPreferences || user?.preferences)
+  const paymentLabel = getPaymentLabel(ride?.paymentMethod)
 
   return (
     <div className="h-dvh-screen relative flex flex-col overflow-hidden bg-mineral-100 lg:flex-row">
@@ -136,9 +203,7 @@ export default function Riding() {
           {/* Captain card */}
           <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-mineral-200/80 bg-white p-4">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-[14px] font-semibold text-white">
-                {getInitials(captain, 'CP')}
-              </div>
+              <Avatar person={captain} fallback="CP" size="lg" />
               <div className="min-w-0">
                 <h2 className="truncate text-[16px] font-semibold text-mineral-900 capitalize">
                   {getPersonName(captain, 'Your Captain')}
@@ -162,12 +227,61 @@ export default function Riding() {
             </span>
           </div>
 
+          {prefChips.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {prefChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-full bg-[#0066cc]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0066cc]"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Route */}
           <div className="mt-4 rounded-2xl border border-mineral-200/80 bg-mineral-50/70 p-4">
             <RouteLine pickup={ride?.pickup} destination={ride?.destination} animated />
           </div>
 
-          {/* Fare Settlement Note (honest — cash payment, no fake checkout) */}
+          {/* Safety Tools Row */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {(ride?.riderPreferences?.shareLiveLocation !== false || user?.preferences?.shareLiveLocation !== false) && (
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={handleShareTrip}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#d2d2d7] bg-[#f5f5f7] px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-[#e8e8ed]"
+              >
+                <Share2 className="h-4 w-4 text-[#0066cc]" />
+                {sharing ? 'Sharing…' : 'Share Trip'}
+              </button>
+            )}
+            {(ride?.riderPreferences?.audioSafety || user?.preferences?.audioSafety) && (
+              <button
+                type="button"
+                onClick={handleToggleAudioSafety}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors ${
+                  audioActive
+                    ? 'border-[#ff3b30] bg-[#ff3b30]/12 text-[#d70015]'
+                    : 'border-[#d2d2d7] bg-[#f5f5f7] text-ink hover:bg-[#e8e8ed]'
+                }`}
+              >
+                {audioActive ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#0066cc]" />}
+                {audioActive ? 'Stop Audio' : 'Audio Check'}
+              </button>
+            )}
+            <SosButton
+              role="user"
+              rideId={ride?._id}
+              coords={captainCoords || ride?.pickupCoords}
+              audioNoteAttached={audioActive}
+              tone="light"
+            />
+          </div>
+
+          {/* Fare Settlement Note */}
           <div className="mt-auto pt-5">
             <div className="flex items-center justify-between rounded-[16px] bg-ink px-4 py-4 text-white">
               <div className="flex items-center gap-3">
@@ -175,7 +289,7 @@ export default function Riding() {
                   <Banknote className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-[13.5px] font-semibold">Cash settlement</p>
+                  <p className="text-[13.5px] font-semibold">{paymentLabel} settlement</p>
                   <p className="text-[12px] text-white/55">Pay captain upon drop-off</p>
                 </div>
               </div>

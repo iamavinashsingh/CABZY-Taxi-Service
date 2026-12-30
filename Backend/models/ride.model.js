@@ -63,6 +63,54 @@ const rideSchema = new mongoose.Schema({
     signature: {
         type: String,
     },
+    paymentMethod: {
+        type: String,
+        enum: ['cash', 'upi', 'card', 'wallet'],
+        default: 'cash',
+    },
+    paymentStatus: {
+        type: String,
+        enum: ['pending', 'paid'],
+        default: 'pending',
+    },
+    otpRequired: {
+        type: Boolean,
+        default: true,
+    },
+    riderPreferences: {
+        quietRide: { type: Boolean, default: false },
+        acPreference: {
+            type: String,
+            enum: ['auto', 'cool', 'off'],
+            default: 'auto',
+        },
+        communicationPref: {
+            type: String,
+            enum: ['call_or_chat', 'chat_only', 'call_only'],
+            default: 'call_or_chat',
+        },
+        accessibilityNeed: {
+            type: String,
+            enum: ['none', 'wheelchair', 'hearing', 'visual'],
+            default: 'none',
+        },
+        shareLiveLocation: { type: Boolean, default: true },
+        audioSafety: { type: Boolean, default: false },
+    },
+    shareToken: {
+        type: String,
+        default: null,
+        sparse: true,
+        index: true,
+    },
+    audioCheckInActive: {
+        type: Boolean,
+        default: false,
+    },
+    sosTriggered: {
+        type: Boolean,
+        default: false,
+    },
     otp: {
         type: String,
         select: false,

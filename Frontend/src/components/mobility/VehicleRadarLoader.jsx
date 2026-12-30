@@ -6,7 +6,7 @@ const STATUS_MESSAGES = [
   'Scanning nearby captains…',
   'Checking fastest pickup ETA…',
   'Confirming vehicle availability…',
-  'Holding your upfront fare…',
+  'Locking your quoted fare…',
 ]
 
 export default function VehicleRadarLoader({ vehicleType = 'car' }) {

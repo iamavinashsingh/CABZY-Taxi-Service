@@ -9,6 +9,8 @@ const {
 } = require('../middlewares/security.middleware');
 const { parseCoordinateString } = require('../services/maps.service');
 const { enforceVehicleCapacity } = require('../services/captain.service');
+const { validateAvatarDataUrl, escapeRegex } = require('../middlewares/avatar.middleware');
+const { isCategoryEnabled } = require('../services/notification.service');
 
 test('enforceVehicleCapacity locks bike to 1, auto to 3, and car to 4 or 6', () => {
     assert.equal(enforceVehicleCapacity('motorcycle', 9), 1);
@@ -89,4 +91,36 @@ test('getAllowedOrigins includes production and local dev origins', () => {
     const origins = getAllowedOrigins();
     assert.ok(origins.includes('http://localhost:5173'));
     assert.ok(origins.includes('https://cabzy-taxi-service-frontend.onrender.com'));
+});
+
+test('validateAvatarDataUrl accepts valid PNG/JPEG and rejects SVG or fake headers', () => {
+    // Minimal 12+ byte valid PNG header
+    const pngBytes = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    ]);
+    const validPng = `data:image/png;base64,${pngBytes.toString('base64')}`;
+    assert.equal(validateAvatarDataUrl(validPng).ok, true);
+
+    // Reject SVG to prevent stored XSS
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg></svg>').toString('base64')}`;
+    assert.equal(validateAvatarDataUrl(svg).ok, false);
+
+    // Reject spoofed MIME with mismatched magic bytes
+    const spoofed = `data:image/jpeg;base64,${Buffer.from('not-a-real-jpeg-image').toString('base64')}`;
+    assert.equal(validateAvatarDataUrl(spoofed).ok, false);
+});
+
+test('escapeRegex escapes regex metacharacters cleanly', () => {
+    assert.equal(escapeRegex('a+b(c)?[d].*'), 'a\\+b\\(c\\)\\?\\[d\\]\\.\\*');
+});
+
+test('isCategoryEnabled honors user and captain notification toggles', () => {
+    assert.equal(isCategoryEnabled({ notifyRideUpdates: false }, 'user', 'ride'), false);
+    assert.equal(isCategoryEnabled({ notifyRideUpdates: true }, 'user', 'ride'), true);
+    assert.equal(isCategoryEnabled({}, 'user', 'promo'), false);
+    assert.equal(isCategoryEnabled({ notifyPromos: true }, 'user', 'promo'), true);
+    assert.equal(isCategoryEnabled({ notifyDocuments: false }, 'captain', 'document'), false);
+    // Safety notices always deliver for captains
+    assert.equal(isCategoryEnabled({}, 'captain', 'safety'), true);
 });

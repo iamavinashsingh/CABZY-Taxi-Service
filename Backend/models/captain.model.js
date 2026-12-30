@@ -2,6 +2,20 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
+const documentEntrySchema = new mongoose.Schema({
+    number: { type: String, trim: true, uppercase: true, default: '', maxlength: 40 },
+    expiry: { type: String, trim: true, default: '', maxlength: 20 },
+    imageData: { type: String, default: '' },
+    submittedAt: { type: Date, default: null },
+    reviewedAt: { type: Date, default: null },
+    reviewNote: { type: String, trim: true, default: '', maxlength: 240 },
+    status: {
+        type: String,
+        enum: ['not_submitted', 'pending', 'verified', 'expired'],
+        default: 'not_submitted',
+    },
+}, { _id: false });
+
 const captainSchema = new mongoose.Schema({
     fullname: {
         firstname: {
@@ -28,6 +42,33 @@ const captainSchema = new mongoose.Schema({
         type: String,
         required: true,
         select: false,
+    },
+    avatar: {
+        type: String,
+        default: '',
+    },
+    phone: {
+        type: String,
+        trim: true,
+        default: '',
+        maxlength: 20,
+    },
+    city: {
+        type: String,
+        trim: true,
+        default: '',
+        maxlength: 60,
+    },
+    gender: {
+        type: String,
+        enum: ['', 'male', 'female', 'non-binary', 'prefer-not-to-say'],
+        default: '',
+    },
+    dob: {
+        type: String,
+        trim: true,
+        default: '',
+        maxlength: 20,
     },
     socketId: {
         type: String,
@@ -67,6 +108,67 @@ const captainSchema = new mongoose.Schema({
             required: true,
             enum: ['car', 'motorcycle', 'auto'],
         },
+        year: {
+            type: Number,
+            min: 1995,
+            max: 2030,
+        },
+        acAvailable: {
+            type: Boolean,
+            default: true,
+        },
+    },
+    documents: {
+        drivingLicense: { type: documentEntrySchema, default: () => ({}) },
+        rc: { type: documentEntrySchema, default: () => ({}) },
+        insurance: { type: documentEntrySchema, default: () => ({}) },
+        puc: { type: documentEntrySchema, default: () => ({}) },
+        permit: { type: documentEntrySchema, default: () => ({}) },
+    },
+    payout: {
+        method: {
+            type: String,
+            enum: ['upi', 'bank'],
+            default: 'upi',
+        },
+        upiId: { type: String, trim: true, default: '', maxlength: 80 },
+        accountHolder: { type: String, trim: true, default: '', maxlength: 80 },
+        bankName: { type: String, trim: true, default: '', maxlength: 80 },
+        accountNumberLast4: { type: String, trim: true, default: '', maxlength: 4 },
+        ifsc: { type: String, trim: true, uppercase: true, default: '', maxlength: 15 },
+        instantPayoutEnabled: { type: Boolean, default: false },
+    },
+    emergencyContact: {
+        name: { type: String, trim: true, default: '', maxlength: 80 },
+        phone: { type: String, trim: true, default: '', maxlength: 20 },
+        relation: { type: String, trim: true, default: '', maxlength: 40 },
+    },
+    preferences: {
+        language: {
+            type: String,
+            enum: ['en', 'hi', 'ta', 'te', 'kn', 'mr', 'bn'],
+            default: 'en',
+        },
+        autoAcceptRides: { type: Boolean, default: false },
+        maxPickupKm: { type: Number, min: 1, max: 15, default: 5 },
+        homeDestination: { type: String, trim: true, default: '', maxlength: 160 },
+        navigationApp: {
+            type: String,
+            enum: ['in-app', 'google-maps', 'apple-maps', 'waze'],
+            default: 'in-app',
+        },
+        soundAlerts: { type: Boolean, default: true },
+        vibrationAlerts: { type: Boolean, default: true },
+        nightShiftMode: { type: Boolean, default: false },
+        womenSafetyPriority: { type: Boolean, default: false },
+        sosAutoAlert: { type: Boolean, default: false },
+        shareLiveLocation: { type: Boolean, default: true },
+        acceptCash: { type: Boolean, default: true },
+        acceptUpi: { type: Boolean, default: true },
+        notifyRideRequests: { type: Boolean, default: true },
+        notifyEarnings: { type: Boolean, default: true },
+        notifyDocuments: { type: Boolean, default: true },
+        notifyPromos: { type: Boolean, default: false },
     },
     location: {
         lat: {

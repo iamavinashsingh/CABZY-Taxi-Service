@@ -7,12 +7,14 @@ import { SocketContext } from '@/context/SocketContext'
 import { CaptainDataContext } from '@/context/CaptainContext'
 import { useToast } from '@/context/ToastContext'
 import { getErrorMessage } from '@/lib/utils'
+import { triggerRideAlert } from '@/lib/alerts'
 import { CabzyLogo } from '@/components/mobility/CabzyBrand'
+import Avatar from '@/components/mobility/Avatar'
+import NotificationBell from '@/components/mobility/NotificationBell'
 import LiveTracking from '@/components/LiveTracking'
 import CaptainDetails from '@/components/CaptainDetails'
 import RidePopUp from '@/components/RidePopUp'
 import ConfirmRidePopUp from '@/components/ConfirmRidePopUp'
-import RideHistoryDrawer from '@/components/RideHistoryDrawer'
 
 export default function CaptainHome() {
   const navigate = useNavigate()
@@ -28,7 +30,6 @@ export default function CaptainHome() {
   const [incomingRide, setIncomingRide] = useState(null)
   const [activeRide, setActiveRide] = useState(null)
   const [accepting, setAccepting] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
 
   const watchIdRef = useRef(null)
 
@@ -114,11 +115,25 @@ export default function CaptainHome() {
     return stopLocationBroadcast
   }, [isOnline, startLocationBroadcast, stopLocationBroadcast])
 
-  // Socket events for incoming requests & rider cancellation
+  // Socket events for incoming requests, auto-accept & rider cancellation
   useEffect(() => {
     const onNewRide = (data) => {
       setIncomingRide(data)
+      triggerRideAlert({
+        soundAlerts: captain?.preferences?.soundAlerts !== false,
+        vibrationAlerts: captain?.preferences?.vibrationAlerts !== false,
+      })
       toast.info('New ride request nearby!')
+    }
+
+    const onAutoAccepted = (data) => {
+      setActiveRide(data)
+      setIncomingRide(null)
+      triggerRideAlert({
+        soundAlerts: captain?.preferences?.soundAlerts !== false,
+        vibrationAlerts: captain?.preferences?.vibrationAlerts !== false,
+      })
+      toast.success('Ride auto-accepted! Navigate to pickup.')
     }
 
     const onRideCancelled = (payload) => {
@@ -132,13 +147,15 @@ export default function CaptainHome() {
     }
 
     socket.on('new-ride', onNewRide)
+    socket.on('ride-auto-accepted', onAutoAccepted)
     socket.on('ride-cancelled', onRideCancelled)
 
     return () => {
       socket.off('new-ride', onNewRide)
+      socket.off('ride-auto-accepted', onAutoAccepted)
       socket.off('ride-cancelled', onRideCancelled)
     }
-  }, [socket, toast, incomingRide, activeRide])
+  }, [socket, toast, incomingRide, activeRide, captain?.preferences?.soundAlerts, captain?.preferences?.vibrationAlerts])
 
   const handleToggleOnline = async (nextState) => {
     setToggling(true)
@@ -182,28 +199,39 @@ export default function CaptainHome() {
     }
   }
 
+  const nightShift = Boolean(captain?.preferences?.nightShiftMode)
+
   return (
-    <div className="h-dvh-screen relative flex flex-col overflow-hidden bg-obsidian-950 text-white lg:flex-row">
+    <div className={`h-dvh-screen relative flex flex-col overflow-hidden text-white lg:flex-row ${nightShift ? 'bg-[#07080a] brightness-[0.94]' : 'bg-obsidian-950'}`}>
       {/* Mobile floating header */}
       <header className="safe-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 lg:hidden">
         <div className="pointer-events-auto rounded-full border border-white/10 bg-[#1d1d1f] px-3 py-1.5">
           <CabzyLogo tone="dark" size="sm" />
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
-            aria-label="Trip history"
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#1d1d1f]">
+            <NotificationBell role="captain" tone="dark" />
+          </div>
+          <Link
+            to="/captain/history"
+            aria-label="Trips and earnings"
             className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#1d1d1f] text-white transition-transform active:scale-95"
           >
             <History className="h-4 w-4" />
-          </button>
+          </Link>
           <Link
             to="/captains/logout"
             aria-label="Sign out"
             className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#1d1d1f] text-white transition-transform active:scale-95"
           >
             <LogOut className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/captain/account"
+            aria-label="Captain account and settings"
+            className="rounded-full border border-white/20 transition-transform active:scale-95"
+          >
+            <Avatar person={captain} fallback="CP" size="md" tone="dark" />
           </Link>
         </div>
       </header>
@@ -213,15 +241,15 @@ export default function CaptainHome() {
         <div className="hidden items-center justify-between border-b border-white/[0.08] px-6 py-4 lg:flex">
           <CabzyLogo tone="dark" size="sm" subtitle="Captain Console" />
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(true)}
-              aria-label="Trip history"
-              title="Trip history"
+            <NotificationBell role="captain" tone="dark" />
+            <Link
+              to="/captain/history"
+              aria-label="Trips and earnings"
+              title="Trips & Earnings"
               className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               <History className="h-[18px] w-[18px]" />
-            </button>
+            </Link>
             <Link
               to="/captains/logout"
               aria-label="Sign out"
@@ -229,6 +257,14 @@ export default function CaptainHome() {
               className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               <LogOut className="h-[18px] w-[18px]" />
+            </Link>
+            <Link
+              to="/captain/account"
+              aria-label="Captain account and settings"
+              title="Account & Settings"
+              className="ml-1 rounded-full transition-transform hover:scale-105"
+            >
+              <Avatar person={captain} fallback="CP" size="sm" tone="dark" />
             </Link>
           </div>
         </div>
@@ -276,6 +312,7 @@ export default function CaptainHome() {
             >
               <RidePopUp
                 ride={incomingRide}
+                homeDestination={captain?.preferences?.homeDestination || ''}
                 accepting={accepting}
                 onAccept={handleAcceptRide}
                 onDecline={() => setIncomingRide(null)}
@@ -297,6 +334,7 @@ export default function CaptainHome() {
           >
             <ConfirmRidePopUp
               ride={activeRide}
+              navigationApp={captain?.preferences?.navigationApp || 'in-app'}
               onStarted={(startedRide) => {
                 setActiveRide(null)
                 navigate('/captain-riding', { state: { ride: startedRide }, replace: true })
@@ -306,12 +344,6 @@ export default function CaptainHome() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <RideHistoryDrawer
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        role="captain"
-      />
     </div>
   )
 }

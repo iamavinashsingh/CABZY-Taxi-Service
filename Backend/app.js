@@ -26,11 +26,12 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-if (!process.env.JWT_SECRET) {
-    console.warn('Warning: JWT_SECRET is not defined in environment variables.');
-}
-
 if (process.env.NODE_ENV !== 'test') {
+    const requiredEnv = ['JWT_SECRET', 'DB_CONNECT', 'HERE_MAPS_API_KEY'];
+    const missingEnv = requiredEnv.filter((name) => !String(process.env[name] || '').trim());
+    if (missingEnv.length > 0) {
+        console.warn(`[Startup Warning] Missing environment variables: ${missingEnv.join(', ')}`);
+    }
     connectToDb();
 }
 
@@ -48,6 +49,9 @@ app.use(cors({
     credentials: true,
 }));
 
+app.use('/users/avatar', express.json({ limit: '2mb' }));
+app.use('/captains/avatar', express.json({ limit: '2mb' }));
+app.use('/captains/documents', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(cookieParser());

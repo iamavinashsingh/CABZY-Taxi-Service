@@ -1,12 +1,14 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Navigation, Timer } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Navigation, Timer } from 'lucide-react'
 import { api, getStoredToken } from '@/lib/api'
 import { SocketContext } from '@/context/SocketContext'
 import { CaptainDataContext } from '@/context/CaptainContext'
 import { formatDistance, formatDuration } from '@/lib/utils'
+import { getNavigationUrl } from '@/lib/navigation'
 import { CabzyLogo } from '@/components/mobility/CabzyBrand'
+import SosButton from '@/components/mobility/SosButton'
 import LiveTracking from '@/components/LiveTracking'
 import FinishRide from '@/components/FinishRide'
 import StatusBadge from '@/components/mobility/StatusBadge'
@@ -79,8 +81,14 @@ export default function CaptainRiding() {
     return <CabzyLoadingScreen message="Loading active trip" tone="dark" />
   }
 
+  const navApp = captain?.preferences?.navigationApp || 'in-app'
+  const navUrl = navApp !== 'in-app'
+    ? getNavigationUrl(navApp, rideData?.destinationCoords, rideData?.destination)
+    : null
+  const nightShift = Boolean(captain?.preferences?.nightShiftMode)
+
   return (
-    <div className="h-dvh-screen relative flex flex-col overflow-hidden bg-obsidian-950 text-white lg:flex-row">
+    <div className={`h-dvh-screen relative flex flex-col overflow-hidden text-white lg:flex-row ${nightShift ? 'bg-[#07080a] brightness-[0.94]' : 'bg-obsidian-950'}`}>
       {/* Mobile floating top bar */}
       <header className="safe-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 lg:hidden">
         <div className="pointer-events-auto rounded-full border border-white/10 bg-[#1d1d1f] px-3 py-1.5">
@@ -143,6 +151,26 @@ export default function CaptainRiding() {
             <div className="mt-3 flex items-center justify-between rounded-2xl border border-white/[0.1] bg-white/[0.04] px-4 py-3.5">
               <span className="text-[13px] text-white/60">Trip fare</span>
               <FareOdometer value={rideData?.fare} className="text-[19px] font-semibold text-primary-on-dark" />
+            </div>
+
+            <div className="mt-3 flex items-center gap-2">
+              {navUrl && (
+                <a
+                  href={navUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-[13px] font-medium text-primary-on-dark hover:bg-white/[0.12]"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Navigate
+                </a>
+              )}
+              <SosButton
+                role="captain"
+                rideId={rideData?._id}
+                coords={rideData?.pickupCoords}
+                tone="dark"
+              />
             </div>
           </div>
 

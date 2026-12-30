@@ -280,5 +280,40 @@ Open an issue or contact the maintainers.
 
 ---
 
+## Account, Settings, History & Live-Wired Features
+
+All previous routes and booking behavior are preserved. The frontend now includes full Rider & Captain account management, trip history/earnings, and live preference wiring:
+
+### New Routes
+| Route | Role | Purpose |
+|-------|------|---------|
+| `/account` | Rider | Photo upload, Profile, Saved Places, Payments & UPI, Safety & Privacy (OTP toggle, Live share, SOS, Audio check-in, Trusted contact, SOS history), Notifications, Ride Preferences, Password & Delete Account |
+| `/history` | Rider | Summary KPIs, search & status/vehicle filters, ride cards, printable receipt modal, and one-click **Book Again** prefill |
+| `/captain/account` | Captain | Photo upload, Profile, Vehicle Details, KYC Documents (number, expiry & aspect-ratio scan upload), Payouts & Bank (UPI/masked bank), Driving Preferences, Safety & Alerts, Password & Delete Account |
+| `/captain/history` | Captain | `Today` / `7 Days` / `30 Days` earnings analytics, daily net bar chart, searchable trip list, and 75%/25% receipt modal |
+| `/track/:token` | Public | Read-only live trip sharing page polling `/rides/track/:token` every 12 seconds |
+
+### New Components & Helpers
+- `src/components/mobility/Avatar.jsx` — Profile photo renderer with initials fallback across dashboards, popups, history, and shared tracking.
+- `src/components/mobility/NotificationBell.jsx` — Live Socket.IO notification center (`notification` event), unread badge, mark-read & mark-all-read.
+- `src/components/mobility/SosButton.jsx` — Logs SOS alerts to MongoDB, shows `tel:112` call link and pre-filled `sms:` link for the trusted contact.
+- `src/components/mobility/TripReceiptModal.jsx` — Shows itemized receipt line items, captain settlement split, actual payment mode, and print support.
+- `src/components/mobility/SettingToggleRow.jsx` — Reusable accessible switch row for light/dark themes.
+- `src/lib/imageUpload.js` — Client-side avatar cropper (`360×360` JPEG) and aspect-preserving KYC document compressor (`1200px` max edge JPEG).
+- `src/lib/i18n.js` — 7-language UI dictionary (`en`, `hi`, `ta`, `te`, `kn`, `mr`, `bn`) reacting automatically to the user's saved language preference.
+- `src/lib/alerts.js` — Web Audio API ride chime, `navigator.vibrate` haptics (obeying captain `soundAlerts`/`vibrationAlerts`), and rider preference chips (`Quiet ride`, `Extra cool AC`, `Chat only`, accessibility tags).
+- `src/lib/navigation.js` — External deep-link URL builder for `google-maps`, `apple-maps`, and `waze` plus payment method label formatting.
+
+### How Preferences Work Live
+- **Saved Places (`/home`)** appear as quick-select chips under the route planner.
+- **Payment Mode (`ConfirmRide` & `Riding`)** pre-selects the rider's default payment method (`Cash`, `UPI`, `Card`, `Wallet`), displays saved UPI ID, and filters matching captains (`acceptCash`/`acceptUpi`).
+- **Ride PIN Toggle (`ridePinEnabled`)** snaps `otpRequired` onto new bookings; captains see either the 6-digit OTP gate or a direct pickup start button.
+- **Live Share (`shareLiveLocation`)** adds **Share Live Trip** buttons on `WaitingForDriver` and `Riding` copying/sharing `/track/:token`.
+- **Audio Safety (`audioSafety`)** enables an **Audio Check** mic button on `Riding` using `navigator.mediaDevices.getUserMedia`.
+- **Captain Dispatch Prefs** apply `maxPickupKm`, `autoAcceptRides` (`ride-auto-accepted` socket event), `homeDestination` ("Towards Home" chip on `RidePopUp`), `navigationApp` (**Navigate** deep link), `nightShiftMode` (dimmed high-contrast console), and `soundAlerts`/`vibrationAlerts`.
+- **Landing Page (`src/pages/Start.jsx`)** now highlights consistent **best prices** (no dynamic/base/formula copy) and includes a filterable **5-Star Experiences** section for both Riders and Captains.
+
+---
+
   
 

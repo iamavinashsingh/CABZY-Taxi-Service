@@ -1,10 +1,12 @@
 import { useContext } from 'react'
+import { Link } from 'react-router-dom'
 import { Clock, IndianRupee, Route, Trophy } from 'lucide-react'
 import { CaptainDataContext } from '@/context/CaptainContext'
 import ToggleSwitch from './ToggleSwitch'
 import StatusBadge from './mobility/StatusBadge'
+import Avatar from './mobility/Avatar'
 import FareOdometer from './apple/FareOdometer'
-import { getInitials, getPersonName, getVehicleMeta } from '@/lib/utils'
+import { getPersonName, getVehicleMeta } from '@/lib/utils'
 
 export default function CaptainDetails({
   isOnline = false,
@@ -26,19 +28,28 @@ export default function CaptainDetails({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.08] text-[15px] font-semibold text-white">
-            {getInitials(captain, 'CP')}
-          </div>
+        <Link
+          to="/captain/account"
+          className="group flex min-w-0 items-center gap-3.5 rounded-2xl p-1 -m-1 transition-colors hover:bg-white/[0.04]"
+          title="Open captain account & settings"
+        >
+          <Avatar
+            person={captain}
+            fallback="CP"
+            size="lg"
+            shape="rounded"
+            tone="dark"
+            className="transition-transform group-hover:scale-105"
+          />
           <div className="min-w-0">
-            <h2 className="truncate text-[17px] font-semibold text-white capitalize">
+            <h2 className="truncate text-[17px] font-semibold text-white capitalize group-hover:text-primary-on-dark transition-colors">
               {getPersonName(captain, 'Captain')}
             </h2>
             <p className="truncate font-mono text-[12px] text-white/50">
               {vehicleSummary || 'Vehicle details pending'}
             </p>
           </div>
-        </div>
+        </Link>
 
         <ToggleSwitch
           checked={isOnline}

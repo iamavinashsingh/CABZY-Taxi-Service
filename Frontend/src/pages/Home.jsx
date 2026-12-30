@@ -1,13 +1,16 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { History, LogOut, X } from 'lucide-react'
+import { Briefcase, History, Home as HomeIcon, LogOut, MapPin, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { SocketContext } from '@/context/SocketContext'
 import { UserDataContext } from '@/context/UserContext'
 import { useToast } from '@/context/ToastContext'
-import { DEFAULT_COORDS, getErrorMessage, getInitials } from '@/lib/utils'
+import { DEFAULT_COORDS, getErrorMessage } from '@/lib/utils'
+import { getTranslations } from '@/lib/i18n'
 import { CabzyLogo } from '@/components/mobility/CabzyBrand'
+import Avatar from '@/components/mobility/Avatar'
+import NotificationBell from '@/components/mobility/NotificationBell'
 import AppleButton from '@/components/apple/AppleButton'
 import LiveTracking from '@/components/LiveTracking'
 import LocationSearchPanel from '@/components/LocationSearchPanel'
@@ -15,7 +18,6 @@ import VehiclePanel from '@/components/VehiclePanel'
 import ConfirmRide from '@/components/ConfirmRide'
 import LookingForDriver from '@/components/LookingForDriver'
 import WaitingForDriver from '@/components/WaitingForDriver'
-import RideHistoryDrawer from '@/components/RideHistoryDrawer'
 
 const SHEET_MOTION = {
   initial: { opacity: 0, y: 16 },
@@ -26,6 +28,7 @@ const SHEET_MOTION = {
 
 export default function Home() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { socket, connected, emitJoin } = useContext(SocketContext)
   const { user } = useContext(UserDataContext)
   const toast = useToast()
@@ -38,6 +41,7 @@ export default function Home() {
   const [destinationCoords, setDestinationCoords] = useState(null)
   const [userCoords, setUserCoords] = useState(DEFAULT_COORDS)
   const [captainCoords, setCaptainCoords] = useState(null)
+  const [captainEtaMinutes, setCaptainEtaMinutes] = useState(null)
 
   const [activeField, setActiveField] = useState(null)
   const [suggestions, setSuggestions] = useState([])
@@ -48,12 +52,30 @@ export default function Home() {
   const [fareLoading, setFareLoading] = useState(false)
   const [fareError, setFareError] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState('car')
+  const [paymentMethod, setPaymentMethod] = useState(user?.preferences?.defaultPayment || 'cash')
   const [ride, setRide] = useState(null)
   const [creatingRide, setCreatingRide] = useState(false)
   const [cancellingRide, setCancellingRide] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
 
   const debounceRef = useRef(null)
+  const t = getTranslations(user?.preferences?.language)
+  const savedPlaces = Array.isArray(user?.savedPlaces) ? user.savedPlaces : []
+
+  useEffect(() => {
+    if (user?.preferences?.defaultPayment) {
+      setPaymentMethod(user.preferences.defaultPayment)
+    }
+  }, [user?.preferences?.defaultPayment])
+
+  // Pre-fill route if user clicked "Book Again" from Ride History
+  useEffect(() => {
+    const rebook = location.state?.rebook
+    if (!rebook) return
+    if (rebook.pickup) setPickup(rebook.pickup)
+    if (rebook.destination) setDestination(rebook.destination)
+    if (rebook.pickupCoords?.lat != null) setPickupCoords(rebook.pickupCoords)
+    if (rebook.destinationCoords?.lat != null) setDestinationCoords(rebook.destinationCoords)
+  }, [location.state])
 
   // Join realtime room once user profile is ready
   useEffect(() => {
@@ -98,6 +120,7 @@ export default function Home() {
   useEffect(() => {
     const onRideConfirmed = (confirmedRide) => {
       setRide(confirmedRide)
+      setCaptainEtaMinutes(null)
       if (confirmedRide?.captain?.location?.lat != null) {
         setCaptainCoords(confirmedRide.captain.location)
       }
@@ -116,6 +139,15 @@ export default function Home() {
       }
       setRide(null)
       setCaptainCoords(null)
+      setCaptainEtaMinutes(null)
+      setStep('idle')
+    }
+
+    const onRideExpired = (payload) => {
+      toast.info(payload?.reason || 'No captains accepted in time. Please try again.')
+      setRide(null)
+      setCaptainCoords(null)
+      setCaptainEtaMinutes(null)
       setStep('idle')
     }
 
@@ -123,17 +155,22 @@ export default function Home() {
       if (payload?.location?.lat != null && payload?.location?.lng != null) {
         setCaptainCoords(payload.location)
       }
+      if (typeof payload?.etaMinutes === 'number' && Number.isFinite(payload.etaMinutes)) {
+        setCaptainEtaMinutes(payload.etaMinutes)
+      }
     }
 
     socket.on('ride-confirmed', onRideConfirmed)
     socket.on('ride-started', onRideStarted)
     socket.on('ride-cancelled', onRideCancelled)
+    socket.on('ride-expired', onRideExpired)
     socket.on('captain-location-updated', onCaptainLocation)
 
     return () => {
       socket.off('ride-confirmed', onRideConfirmed)
       socket.off('ride-started', onRideStarted)
       socket.off('ride-cancelled', onRideCancelled)
+      socket.off('ride-expired', onRideExpired)
       socket.off('captain-location-updated', onCaptainLocation)
     }
   }, [socket, navigate, toast])
@@ -292,6 +329,7 @@ export default function Home() {
         pickup: `${pCoords.lat},${pCoords.lng}`,
         destination: `${dCoords.lat},${dCoords.lng}`,
         vehicleType: selectedVehicle,
+        paymentMethod,
       })
       setRide(res.data)
       setStep('looking')
@@ -313,6 +351,7 @@ export default function Home() {
       await api.post('/rides/cancel', { rideId: ride._id })
       setRide(null)
       setCaptainCoords(null)
+      setCaptainEtaMinutes(null)
       setStep('idle')
       toast.info('Ride request cancelled.')
     } catch (err) {
@@ -320,6 +359,21 @@ export default function Home() {
     } finally {
       setCancellingRide(false)
     }
+  }
+
+  const handleSelectSavedPlace = (place) => {
+    const addr = place.address || place.label
+    if (activeField === 'pickup' || (!pickup.trim() && destination.trim())) {
+      setPickup(addr)
+      setPickupCoords(place.coords?.lat != null ? place.coords : null)
+      if (!destination.trim()) setActiveField('destination')
+    } else {
+      setDestination(addr)
+      setDestinationCoords(place.coords?.lat != null ? place.coords : null)
+    }
+    setSuggestions([])
+    setStep('idle')
+    toast.info(`Selected saved place: ${place.label}`)
   }
 
   const activeQuery = activeField === 'pickup' ? pickup : destination
@@ -332,20 +386,30 @@ export default function Home() {
           <CabzyLogo tone="light" size="sm" />
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e0e0e0] bg-white shadow-soft">
+            <NotificationBell role="user" tone="light" />
+          </div>
+          <Link
+            to="/history"
             aria-label="Ride history"
             className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e0e0e0] bg-white text-ink shadow-soft transition-transform active:scale-95"
           >
             <History className="h-4 w-4" />
-          </button>
+          </Link>
           <Link
             to="/users/logout"
             aria-label="Sign out"
             className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e0e0e0] bg-white text-ink shadow-soft transition-transform active:scale-95"
           >
             <LogOut className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/account"
+            aria-label="Account and settings"
+            title="Account & Settings"
+            className="rounded-full border-2 border-white shadow-soft transition-transform active:scale-95"
+          >
+            <Avatar person={user} fallback="RD" size="md" />
           </Link>
         </div>
       </header>
@@ -358,15 +422,15 @@ export default function Home() {
         <div className="hidden items-center justify-between border-b border-mineral-100 px-6 py-4 lg:flex">
           <CabzyLogo tone="light" size="sm" subtitle="Rider" />
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(true)}
-              aria-label="Recent rides"
-              title="Recent rides"
+            <NotificationBell role="user" tone="light" />
+            <Link
+              to="/history"
+              aria-label={t.rideHistory}
+              title={t.rideHistory}
               className="flex h-9 w-9 items-center justify-center rounded-full text-mineral-600 transition-colors hover:bg-mineral-100 hover:text-mineral-900"
             >
               <History className="h-[18px] w-[18px]" />
-            </button>
+            </Link>
             <Link
               to="/users/logout"
               aria-label="Sign out"
@@ -375,12 +439,14 @@ export default function Home() {
             >
               <LogOut className="h-[18px] w-[18px]" />
             </Link>
-            <div
-              className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-obsidian-950 text-[11px] font-semibold text-white"
-              title={user?.email || 'Rider'}
+            <Link
+              to="/account"
+              aria-label="Open account and settings"
+              title="Account & Settings"
+              className="ml-1 rounded-full ring-offset-2 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary-focus"
             >
-              {getInitials(user, 'RD')}
-            </div>
+              <Avatar person={user} fallback="RD" size="sm" />
+            </Link>
           </div>
         </div>
 
@@ -397,10 +463,10 @@ export default function Home() {
                 <div className="mb-4 flex items-start justify-between gap-2">
                   <div>
                     <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-mineral-900 sm:text-[24px]">
-                      Where to{user?.fullname?.firstname ? `, ${user.fullname.firstname}` : ''}?
+                      {t.whereTo}{user?.fullname?.firstname ? `, ${user.fullname.firstname}` : ''}?
                     </h1>
                     <p className="mt-0.5 text-[13.5px] text-mineral-500">
-                      Search pickup &amp; drop-off for instant fares
+                      {t.searchSub}
                     </p>
                   </div>
                   {step === 'search' && (
@@ -437,8 +503,8 @@ export default function Home() {
                             setStep('search')
                           }}
                           onChange={handlePickupChange}
-                          placeholder="Pickup location"
-                          aria-label="Pickup location"
+                          placeholder={t.pickupPlaceholder}
+                          aria-label={t.pickupPlaceholder}
                           className="h-11 w-full rounded-xl bg-white px-3.5 pr-9 text-[14.5px] text-mineral-900 placeholder:text-mineral-400 outline-none ring-1 ring-mineral-200/80 transition-shadow focus:ring-2 focus:ring-mineral-900"
                         />
                         {pickup && (
@@ -466,8 +532,8 @@ export default function Home() {
                             setStep('search')
                           }}
                           onChange={handleDestinationChange}
-                          placeholder="Where are you going?"
-                          aria-label="Destination"
+                          placeholder={t.destinationPlaceholder}
+                          aria-label={t.destinationPlaceholder}
                           className="h-11 w-full rounded-xl bg-white px-3.5 pr-9 text-[14.5px] text-mineral-900 placeholder:text-mineral-400 outline-none ring-1 ring-mineral-200/80 transition-shadow focus:ring-2 focus:ring-mineral-900"
                         />
                         {destination && (
@@ -497,9 +563,40 @@ export default function Home() {
                     disabled={pickup.trim().length < 3 || destination.trim().length < 3}
                     className="w-full"
                   >
-                    Find Rides
+                    {t.findRides}
                   </AppleButton>
                 </form>
+
+                {savedPlaces.length > 0 && step === 'idle' && (
+                  <div className="mt-4 border-t border-mineral-100 pt-3.5">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-mineral-500">
+                        {t.savedPlaces}
+                      </span>
+                      <Link to="/account" className="text-[12px] font-medium text-[#0066cc] hover:underline">
+                        {t.manage}
+                      </Link>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {savedPlaces.map((place, idx) => {
+                        const PlaceIcon =
+                          place.type === 'home' ? HomeIcon : place.type === 'work' ? Briefcase : MapPin
+                        return (
+                          <button
+                            key={place._id || `${place.label}-${idx}`}
+                            type="button"
+                            onClick={() => handleSelectSavedPlace(place)}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-mineral-200 bg-mineral-50 px-3 py-1.5 text-[12.5px] font-medium text-mineral-800 transition-colors hover:border-[#0066cc]/50 hover:bg-white"
+                            title={place.address}
+                          >
+                            <PlaceIcon className="h-3.5 w-3.5 shrink-0 text-[#0066cc]" />
+                            <span className="truncate">{place.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {step === 'search' && (
                   <div className="mt-4 border-t border-mineral-100 pt-3">
@@ -538,6 +635,10 @@ export default function Home() {
                   destination={destination}
                   vehicleType={selectedVehicle}
                   fare={fare}
+                  paymentMethod={paymentMethod}
+                  savedUpiId={user?.preferences?.upiId || ''}
+                  otpRequired={user?.preferences?.ridePinEnabled !== false}
+                  onPaymentMethodChange={setPaymentMethod}
                   creating={creatingRide}
                   onConfirm={handleCreateRide}
                   onBack={() => setStep('vehicles')}
@@ -563,6 +664,8 @@ export default function Home() {
               <motion.div key="waiting-driver" {...SHEET_MOTION}>
                 <WaitingForDriver
                   ride={ride}
+                  etaMinutes={captainEtaMinutes}
+                  shareLiveLocation={user?.preferences?.shareLiveLocation !== false}
                   cancelling={cancellingRide}
                   onCancel={handleCancelRide}
                 />
@@ -582,12 +685,6 @@ export default function Home() {
           onLocationResolved={setUserCoords}
         />
       </div>
-
-      <RideHistoryDrawer
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        role="user"
-      />
     </div>
   )
 }

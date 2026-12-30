@@ -6,6 +6,7 @@ import {
   useScroll,
   useTransform,
 } from 'framer-motion'
+import { Check, Star } from 'lucide-react'
 import heroAppleTaxi from '@/assets/hero-apple-taxi.jpg'
 import fleetSedan from '@/assets/fleet-sedan.jpg'
 import fleetAuto from '@/assets/fleet-auto.jpg'
@@ -23,33 +24,109 @@ import { VEHICLE_CATALOG } from '@/lib/utils'
 const EASE = [0.22, 1, 0.36, 1]
 const SPRING = { type: 'spring', stiffness: 420, damping: 34 }
 
-const RATE_TABLE = {
-  car: { base: 50, perKm: 13, perMin: 2.25 },
-  auto: { base: 30, perKm: 8, perMin: 1.25 },
-  bike: { base: 20, perKm: 6, perMin: 1 },
-}
-
 const SAMPLE_ROUTES = [
-  { origin: 'Connaught Place', destination: 'IGI Airport T3', distanceKm: 14.2, durationMin: 24 },
-  { origin: 'Cyber Hub', destination: 'India Gate', distanceKm: 19.6, durationMin: 31 },
-  { origin: 'Hauz Khas', destination: 'Khan Market', distanceKm: 6.4, durationMin: 14 },
+  {
+    origin: 'Connaught Place',
+    destination: 'IGI Airport T3',
+    distanceKm: 14.2,
+    durationMin: 24,
+    bestPrices: { car: 289, auto: 169, bike: 99 },
+  },
+  {
+    origin: 'Cyber Hub',
+    destination: 'India Gate',
+    distanceKm: 19.6,
+    durationMin: 31,
+    bestPrices: { car: 369, auto: 219, bike: 129 },
+  },
+  {
+    origin: 'Hauz Khas',
+    destination: 'Khan Market',
+    distanceKm: 6.4,
+    durationMin: 14,
+    bestPrices: { car: 139, auto: 79, bike: 49 },
+  },
 ]
 
 const MARQUEE_ITEMS = [
-  'Upfront Fares',
+  'Best Prices',
   'OTP-Verified Pickups',
   'Cabzy Go',
   'Cabzy Auto',
   'Cabzy Bike',
-  'Live GPS Tracking',
+  '5-Star Community',
   '75% Captain Share',
-  'Zero Hidden Fees',
+  'Simple Upfront Fares',
 ]
 
-function calcSampleFare(key, distanceKm, durationMin) {
-  const r = RATE_TABLE[key]
-  return Math.round(r.base + distanceKm * r.perKm + durationMin * r.perMin)
-}
+const REVIEWS = [
+  {
+    id: 'r1',
+    role: 'rider',
+    name: 'Ananya Verma',
+    initials: 'AV',
+    city: 'New Delhi',
+    tier: 'Cabzy Go',
+    quote:
+      'I take Cabzy to IGI Airport every month. Best prices every single time, spotless sedans, and the OTP check makes late-night pickups feel genuinely safe.',
+  },
+  {
+    id: 'c1',
+    role: 'captain',
+    name: 'Rajesh Sharma',
+    initials: 'RS',
+    city: 'New Delhi',
+    tier: 'Cabzy Go Captain',
+    quote:
+      'Keeping 75% of every trip changed my monthly savings completely. Routes are accurate, riders are polite, and daily earnings are super clear.',
+  },
+  {
+    id: 'r2',
+    role: 'rider',
+    name: 'Rohan Kulkarni',
+    initials: 'RK',
+    city: 'Bengaluru',
+    tier: 'Cabzy Auto',
+    quote:
+      'Switched my daily office commute to Cabzy Auto. Pickup arrives within three minutes, honest best prices, and zero surprises when I step out.',
+  },
+  {
+    id: 'c2',
+    role: 'captain',
+    name: 'Imran Siddiqui',
+    initials: 'IS',
+    city: 'Hyderabad',
+    tier: 'Cabzy Auto Captain',
+    quote:
+      'I choose my own hours and love the smooth OTP start. Riders verify in seconds and I head straight to the drop-off. Best partner app I have used.',
+  },
+  {
+    id: 'r3',
+    role: 'rider',
+    name: 'Meera Nair',
+    initials: 'MN',
+    city: 'Mumbai',
+    tier: 'Cabzy Bike',
+    quote:
+      'Beating evening traffic used to drain my budget. With Cabzy Bike I get the fastest ride home at the best price, and live tracking keeps my family relaxed.',
+  },
+  {
+    id: 'c3',
+    role: 'captain',
+    name: 'Kavita Deshmukh',
+    initials: 'KD',
+    city: 'Pune',
+    tier: 'Cabzy Bike Captain',
+    quote:
+      'Started driving part-time after college. Quick ride requests, easy payouts to UPI, transparent trip history, and helpful support whenever I need it.',
+  },
+]
+
+const REVIEW_FILTERS = [
+  { key: 'all', label: 'All Reviews' },
+  { key: 'rider', label: 'Riders' },
+  { key: 'captain', label: 'Captains' },
+]
 
 export default function Start() {
   const navigate = useNavigate()
@@ -59,6 +136,7 @@ export default function Start() {
   )
   const [routeIndex, setRouteIndex] = useState(0)
   const [vehicleKey, setVehicleKey] = useState('car')
+  const [reviewFilter, setReviewFilter] = useState('all')
   const [demoOtp, setDemoOtp] = useState('')
 
   const collageRef = useRef(null)
@@ -98,7 +176,9 @@ export default function Start() {
 
   const activeRoute = SAMPLE_ROUTES[routeIndex]
   const activeVehicle = VEHICLE_CATALOG.find((v) => v.key === vehicleKey) || VEHICLE_CATALOG[0]
-  const sampleFare = calcSampleFare(vehicleKey, activeRoute.distanceKm, activeRoute.durationMin)
+  const bestPrice = activeRoute.bestPrices[vehicleKey]
+  const visibleReviews =
+    reviewFilter === 'all' ? REVIEWS : REVIEWS.filter((r) => r.role === reviewFilter)
   const demoVerified = demoOtp.length === 6
 
   return (
@@ -112,8 +192,9 @@ export default function Start() {
             </Link>
             <nav className="hidden items-center gap-6 text-[13.5px] font-medium text-[#5F5E59] md:flex">
               <a href="#fleet" className="transition-colors hover:text-[#111214]">Fleet</a>
-              <a href="#fares" className="transition-colors hover:text-[#111214]">Fares</a>
+              <a href="#fares" className="transition-colors hover:text-[#111214]">Prices</a>
               <a href="#trust" className="transition-colors hover:text-[#111214]">Safety</a>
+              <a href="#reviews" className="transition-colors hover:text-[#111214]">Reviews</a>
               <Link to="/captain-login" className="transition-colors hover:text-[#111214]">Drive</Link>
             </nav>
           </div>
@@ -203,7 +284,7 @@ export default function Start() {
                 transition={{ duration: 0.5, delay: 0.52, ease: EASE }}
                 className="mt-4 max-w-[490px] text-[15.5px] leading-[1.55] text-[#D7DEE8] sm:text-[17px]"
               >
-                Reserve refined sedans, agile electric autos, and swift bikes with upfront fares and OTP-verified pickups.
+                Reserve refined sedans, agile electric autos, and swift bikes at the best prices with OTP-verified pickups.
               </motion.p>
 
               <motion.div
@@ -345,8 +426,8 @@ export default function Start() {
                 The Fleet
               </h2>
             </div>
-            <p className="max-w-[340px] text-[14.5px] leading-relaxed text-[#CBD5E1]">
-              Every tier carries upfront distance pricing and exact seating clarity before you book.
+            <p className="max-w-[360px] text-[14.5px] leading-relaxed text-[#CBD5E1]">
+              Three curated classes designed for comfort, value, and speed — always at the best prices for every trip.
             </p>
           </div>
 
@@ -355,7 +436,6 @@ export default function Start() {
             className="mx-auto mt-10 flex w-full max-w-[1320px] gap-6 overflow-x-auto px-5 pb-4 no-scrollbar snap-x snap-mandatory lg:mt-12 lg:overflow-visible lg:px-8 lg:pb-0"
           >
             {VEHICLE_CATALOG.map((vehicle, idx) => {
-              const rate = RATE_TABLE[vehicle.key]
               const seats =
                 vehicle.key === 'car' ? '4 or 6 seats' : vehicle.key === 'auto' ? '3 seats' : '1 seat'
               const tiltClass =
@@ -386,8 +466,8 @@ export default function Start() {
                       {vehicle.tagline}
                     </p>
                     <div className="mt-6 flex items-center justify-between border-t border-white/[0.12] pt-4">
-                      <span className="font-mono text-[14px] text-[#E9C878] tabular">
-                        ₹{rate.base} base · ₹{rate.perKm}/km
+                      <span className="font-mono text-[13px] text-[#E9C878]">
+                        Best prices guaranteed
                       </span>
                       <Link
                         to="/login"
@@ -404,19 +484,19 @@ export default function Start() {
         </div>
       </section>
 
-      {/* ── SECTION 5: Sky Mist Asymmetric Split + 3D Live Fare Estimator (#E6EEF6) ── */}
+      {/* ── SECTION 5: Sky Mist Asymmetric Split + Best Prices Showcase (#E6EEF6) ── */}
       <section id="fares" className="bg-[#E6EEF6] py-20 text-[#111214] sm:py-28 lg:py-32">
         <div className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-6">
             <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0066CC]">
-              Transparent Pricing
+              Best Prices
             </p>
             <h2 className="mt-2 font-condensed text-[clamp(2.8rem,7vw,5.2rem)] font-extrabold uppercase leading-[0.88] tracking-[-0.02em] text-[#111214]">
-              Know the fare
+              Always the best price
               <span className="block pl-0 sm:pl-8 text-[#0066CC]">before you move</span>
             </h2>
-            <p className="mt-5 max-w-[460px] text-[16px] leading-[1.6] text-[#455061]">
-              Switch city routes and vehicles below to preview real distance-and-duration calculations straight from Cabzy&apos;s pricing engine.
+            <p className="mt-5 max-w-[470px] text-[16px] leading-[1.6] text-[#455061]">
+              Pick a route and ride class to see our best upfront price. Simple, honest, and easy on your wallet on every ride.
             </p>
 
             <div className="mt-7 flex flex-wrap gap-2">
@@ -441,36 +521,51 @@ export default function Start() {
               ))}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#C9D6E3] bg-[#FAF9F6] p-5">
-              <div className="relative grid grid-cols-3 rounded-full bg-[#E6EEF6] p-1">
-                {VEHICLE_CATALOG.map((v) => (
-                  <button
-                    key={v.key}
-                    type="button"
-                    onClick={() => setVehicleKey(v.key)}
-                    className={`relative z-10 h-9 px-3.5 sm:px-4 rounded-full text-[13px] font-semibold transition-colors ${
-                      vehicleKey === v.key ? 'text-[#111214]' : 'text-[#526074]'
-                    }`}
-                  >
-                    {vehicleKey === v.key && (
-                      <motion.span
-                        layoutId="sky-vehicle-pill"
-                        transition={SPRING}
-                        className="absolute inset-0 -z-10 rounded-full border border-black/[0.06] bg-white"
-                      />
-                    )}
-                    {v.shortName}
-                  </button>
-                ))}
+            <div className="mt-5 rounded-[20px] border border-[#C9D6E3] bg-[#FAF9F6] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="relative grid grid-cols-3 rounded-full bg-[#E6EEF6] p-1">
+                  {VEHICLE_CATALOG.map((v) => (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => setVehicleKey(v.key)}
+                      className={`relative z-10 h-9 px-3.5 sm:px-4 rounded-full text-[13px] font-semibold transition-colors ${
+                        vehicleKey === v.key ? 'text-[#111214]' : 'text-[#526074]'
+                      }`}
+                    >
+                      {vehicleKey === v.key && (
+                        <motion.span
+                          layoutId="sky-vehicle-pill"
+                          transition={SPRING}
+                          className="absolute inset-0 -z-10 rounded-full border border-black/[0.06] bg-white"
+                        />
+                      )}
+                      {v.shortName}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <p className="text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#0066CC]">
+                    Best Price · {activeVehicle.name}
+                  </p>
+                  <div className="text-[30px] font-semibold tracking-[-0.025em] text-[#111214] sm:text-[32px]">
+                    <FareOdometer value={bestPrice} />
+                  </div>
+                </div>
               </div>
 
-              <div className="text-left sm:text-right">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#526074]">
-                  {activeVehicle.name} estimate
-                </p>
-                <div className="text-[30px] font-semibold tracking-[-0.025em] text-[#111214] sm:text-[32px]">
-                  <FareOdometer value={sampleFare} />
-                </div>
+              <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[#DDE6F0] pt-3.5 text-[13px] text-[#455061] sm:grid-cols-3">
+                {[
+                  'Best everyday prices',
+                  'Shown before you book',
+                  'No hidden surprises',
+                ].map((point) => (
+                  <div key={point} className="flex items-center gap-1.5">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#0066CC]" />
+                    <span>{point}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -489,8 +584,8 @@ export default function Start() {
                 distance={`${activeRoute.distanceKm} km`}
                 eta={`${activeRoute.durationMin} min`}
               />
-              <div className="mt-4 flex items-center justify-between px-1 text-[13px] text-[#526074]">
-                <span>Real-time route pricing preview</span>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[#526074]">
+                <span>Simple best prices — confirmed upfront before every ride</span>
                 <span className="font-mono font-semibold text-[#111214]">{activeVehicle.name}</span>
               </div>
             </div>
@@ -627,7 +722,7 @@ export default function Start() {
                 Arrive without the noise.
               </h3>
               <p className="mt-4 max-w-[380px] text-[15.5px] leading-relaxed opacity-80">
-                One clean screen for pickup, upfront vehicle fares, private OTP verification, and trip receipts.
+                One clean screen for pickup, our best upfront prices, private OTP verification, and simple trip receipts.
               </p>
             </div>
             <div className="mt-8">
@@ -662,6 +757,135 @@ export default function Start() {
               </AppleButton>
             </div>
           </motion.article>
+        </div>
+      </section>
+
+      {/* ── SECTION 7.5: 5-Star Reviews & Experiences (Riders & Captains) ── */}
+      <section id="reviews" className="bg-[#FAF9F6] py-20 text-[#111214] sm:py-28">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0066CC]">
+                5-Star Experiences
+              </p>
+              <h2 className="mt-2 font-condensed text-[clamp(2.8rem,7vw,5rem)] font-extrabold uppercase leading-[0.88] tracking-[-0.02em]">
+                Loved by riders
+                <span className="block text-[#0066CC]">&amp; captains</span>
+              </h2>
+            </div>
+
+            <div className="flex flex-col items-start gap-3 md:items-end">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-[#D8D3C6] bg-[#F6F4EF] px-4 py-2">
+                <div className="flex items-center gap-0.5" aria-label="5 out of 5 stars">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <Star key={idx} className="h-4 w-4 fill-[#E5A000] text-[#E5A000]" />
+                  ))}
+                </div>
+                <span className="font-mono text-[13px] font-semibold text-[#111214]">4.9 / 5</span>
+                <span className="text-[12.5px] text-[#5F5E59]">Community rating</span>
+              </div>
+
+              <div className="inline-flex rounded-full border border-[#D8D3C6] bg-[#F6F4EF] p-1">
+                {REVIEW_FILTERS.map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setReviewFilter(f.key)}
+                    className={`relative rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                      reviewFilter === f.key ? 'text-[#F6F4EF]' : 'text-[#5F5E59] hover:text-[#111214]'
+                    }`}
+                  >
+                    {reviewFilter === f.key && (
+                      <motion.span
+                        layoutId="review-filter-pill"
+                        transition={SPRING}
+                        className="absolute inset-0 rounded-full bg-[#0F172A]"
+                      />
+                    )}
+                    <span className="relative z-10">{f.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {visibleReviews.map((review) => {
+              const isCaptain = review.role === 'captain'
+              return (
+                <motion.article
+                  key={review.id}
+                  layout
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: EASE }}
+                  className={`flex flex-col justify-between rounded-[22px] border p-6 ${
+                    isCaptain
+                      ? 'border-[#0F172A]/12 bg-[#0F172A] text-[#F6F4EF]'
+                      : 'border-[#D8D3C6] bg-[#F6F4EF] text-[#111214]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-0.5" aria-label="5 stars">
+                        {[0, 1, 2, 3, 4].map((idx) => (
+                          <Star
+                            key={idx}
+                            className={`h-4 w-4 ${
+                              isCaptain
+                                ? 'fill-[#E9C878] text-[#E9C878]'
+                                : 'fill-[#E5A000] text-[#E5A000]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] ${
+                          isCaptain
+                            ? 'bg-[#E9C878]/18 text-[#E9C878]'
+                            : 'bg-[#0066CC]/12 text-[#0066CC]'
+                        }`}
+                      >
+                        {isCaptain ? 'Captain' : 'Rider'}
+                      </span>
+                    </div>
+
+                    <p
+                      className={`mt-4 text-[15px] leading-[1.6] ${
+                        isCaptain ? 'text-[#E2E8F0]' : 'text-[#2D2C28]'
+                      }`}
+                    >
+                      &ldquo;{review.quote}&rdquo;
+                    </p>
+                  </div>
+
+                  <div
+                    className={`mt-6 flex items-center gap-3 border-t pt-4 ${
+                      isCaptain ? 'border-white/[0.12]' : 'border-[#D8D3C6]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ${
+                        isCaptain ? 'bg-[#E9C878] text-[#111214]' : 'bg-[#0F172A] text-[#F6F4EF]'
+                      }`}
+                    >
+                      {review.initials}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold">{review.name}</p>
+                      <p
+                        className={`truncate text-[12px] ${
+                          isCaptain ? 'text-[#94A3B8]' : 'text-[#5F5E59]'
+                        }`}
+                      >
+                        {review.tier} · {review.city}
+                      </p>
+                    </div>
+                  </div>
+                </motion.article>
+              )
+            })}
+          </div>
         </div>
       </section>
 
@@ -723,7 +947,8 @@ export default function Start() {
               <ul className="mt-3 space-y-2 text-[14.5px] text-[#E2E8F0]">
                 <li><Link to="/captain-login" className="hover:text-[#E9C878]">Captain Sign In</Link></li>
                 <li><Link to="/captain-signup" className="hover:text-[#E9C878]">Register Vehicle</Link></li>
-                <li><a href="#fares" className="hover:text-[#E9C878]">Fare Structure</a></li>
+                <li><a href="#fares" className="hover:text-[#E9C878]">Best Prices</a></li>
+                <li><a href="#reviews" className="hover:text-[#E9C878]">Reviews</a></li>
               </ul>
             </div>
 

@@ -18,9 +18,9 @@ const CHAPTERS = [
     label: 'Request',
     title: 'Tap once. Know everything.',
     description:
-      'Enter pickup and drop-off to lock upfront fares across Go, Auto, and Bike before dispatching a single captain.',
-    metricLabel: 'Fare lock',
-    metricValue: 'Upfront',
+      'Enter pickup and drop-off to compare our best prices across Go, Auto, and Bike before dispatching a single captain.',
+    metricLabel: 'Pricing',
+    metricValue: 'Best Prices',
     statusText: 'Route confirmed',
     image: fleetSedan,
     isStudio: true,

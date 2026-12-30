@@ -195,9 +195,13 @@ function errorHandler(err, _req, res, _next) {
         });
     }
 
-    return res.status(statusCode).json({
+    const payload = {
         message: err?.message || 'Request could not be completed',
-    });
+    };
+    if (err?.activeRideId) {
+        payload.activeRideId = String(err.activeRideId);
+    }
+    return res.status(statusCode).json(payload);
 }
 
 module.exports = {

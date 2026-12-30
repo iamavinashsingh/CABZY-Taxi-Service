@@ -9,11 +9,16 @@ import CaptainProtectWrapper from './pages/CaptainProtectWrapper'
 const Start = lazy(() => import('./pages/Start'))
 const Home = lazy(() => import('./pages/Home'))
 const Riding = lazy(() => import('./pages/Riding'))
+const UserAccount = lazy(() => import('./pages/UserAccount'))
+const UserHistory = lazy(() => import('./pages/UserHistory'))
 const UserLogout = lazy(() => import('./pages/UserLogout'))
 const CaptainHome = lazy(() => import('./pages/CaptainHome'))
 const CaptainRiding = lazy(() => import('./pages/CaptainRiding'))
+const CaptainAccount = lazy(() => import('./pages/CaptainAccount'))
+const CaptainHistory = lazy(() => import('./pages/CaptainHistory'))
 const CaptainLogout = lazy(() => import('./pages/CaptainLogout'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const TrackRide = lazy(() => import('./pages/TrackRide'))
 
 const AUTH_PATHS = new Set(['/login', '/signup', '/captain-login', '/captain-signup'])
 
@@ -29,6 +34,7 @@ function App() {
     <Suspense fallback={<CabzyLoadingScreen message="Loading Cabzy…" tone="light" />}>
       <Routes>
         <Route path="/" element={<Start />} />
+        <Route path="/track/:token" element={<TrackRide />} />
 
         <Route
           path="/home"
@@ -43,6 +49,22 @@ function App() {
           element={
             <UserProtectWrapper>
               <Riding />
+            </UserProtectWrapper>
+          }
+        />
+        <Route
+          path="/account"
+          element={
+            <UserProtectWrapper>
+              <UserAccount />
+            </UserProtectWrapper>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <UserProtectWrapper>
+              <UserHistory />
             </UserProtectWrapper>
           }
         />
@@ -68,6 +90,22 @@ function App() {
           element={
             <CaptainProtectWrapper>
               <CaptainRiding />
+            </CaptainProtectWrapper>
+          }
+        />
+        <Route
+          path="/captain/account"
+          element={
+            <CaptainProtectWrapper>
+              <CaptainAccount />
+            </CaptainProtectWrapper>
+          }
+        />
+        <Route
+          path="/captain/history"
+          element={
+            <CaptainProtectWrapper>
+              <CaptainHistory />
             </CaptainProtectWrapper>
           }
         />
