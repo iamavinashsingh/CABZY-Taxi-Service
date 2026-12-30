@@ -11,6 +11,7 @@ export default function OtpInput({
   success = false,
   disabled = false,
   tone = 'dark',
+  compact = false,
 }) {
   const inputsRef = useRef([])
   const digits = Array.from({ length }, (_, idx) => value[idx] || '')
@@ -66,11 +67,14 @@ export default function OtpInput({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex w-full flex-col items-center gap-2.5">
       <motion.div
         animate={error ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
         transition={{ duration: 0.3 }}
-        className="flex w-full justify-center gap-2 sm:gap-2.5"
+        className={cn(
+          'grid w-full grid-cols-6',
+          compact ? 'max-w-[270px] gap-1.5' : 'max-w-[330px] gap-2'
+        )}
         onPaste={handlePaste}
       >
         {digits.map((digit, index) => (
@@ -89,7 +93,8 @@ export default function OtpInput({
             onKeyDown={(e) => handleKeyDown(index, e)}
             onFocus={(e) => e.target.select()}
             className={cn(
-              'h-[52px] w-11 xs:w-12 rounded-[12px] border text-center font-mono text-[22px] font-semibold tabular outline-none transition-[border-color,box-shadow,background-color] duration-150',
+              'w-full min-w-0 rounded-[10px] border text-center font-mono font-semibold tabular outline-none transition-[border-color,box-shadow,background-color] duration-150',
+              compact ? 'h-11 text-[17px]' : 'h-[52px] text-[22px]',
               isDark
                 ? 'bg-[#1c1c1e] text-white border-[#3a3a3c] focus:border-primary-on-dark focus:ring-[3px] focus:ring-primary-on-dark/25'
                 : 'bg-white text-ink border-[#d2d2d7] focus:border-primary-focus focus:ring-[3px] focus:ring-primary-focus/20',
@@ -109,7 +114,7 @@ export default function OtpInput({
           transition={{ duration: 0.25 }}
           className="flex items-center gap-1.5 text-[13px] font-medium text-[#34c759]"
         >
-          <CheckCircle2 className="h-4 w-4" />
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>OTP verified</span>
         </motion.div>
       )}
